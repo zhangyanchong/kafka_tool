@@ -507,7 +507,7 @@ func findMessages(ctx context.Context, client *kgo.Client, topic string, req mod
 		// Every search, with or without conditions, reads the same-sized tail
 		// window from each partition. This keeps the total scan budget bounded
 		// and prevents a busy partition from consuming the whole budget.
-		if endAt-startAt > partitionWindow {
+		if req.ScanLimit > 0 && endAt-startAt > partitionWindow {
 			startAt = endAt - partitionWindow
 		}
 		if startAt >= endAt {
@@ -660,7 +660,7 @@ func pollMessages(ctx context.Context, client *kgo.Client, req model.MessageSear
 	items := make([]model.MessageItem, 0, req.Limit)
 	done := make(map[int32]bool)
 	scanned := 0
-	for scanned < req.ScanLimit && len(done) < len(endBounds) {
+	for (req.ScanLimit == 0 || scanned < req.ScanLimit) && len(done) < len(endBounds) {
 		fetches := client.PollRecords(ctx, tools.MinInt(req.Limit*4, 500))
 		if ctx.Err() != nil {
 			return nil, 0, false, fmt.Errorf("读取消息超时：已扫描 %d 条，但尚未读完全部分区；请提高连接超时时间后重试", scanned)
@@ -672,7 +672,7 @@ func pollMessages(ctx context.Context, client *kgo.Client, req model.MessageSear
 			return nil, 0, false, fmt.Errorf("读取消息失败：%s", FriendlyKafkaError(errs[0].Err))
 		}
 		fetches.EachRecord(func(record *kgo.Record) {
-			if scanned >= req.ScanLimit {
+			if req.ScanLimit > 0 && scanned >= req.ScanLimit {
 				return
 			}
 			endAt, tracked := endBounds[record.Partition]
@@ -680,12 +680,16 @@ func pollMessages(ctx context.Context, client *kgo.Client, req model.MessageSear
 				done[record.Partition] = true
 				return
 			}
+			if record.Offset+1 >= endAt {
+				done[record.Partition] = true
+			}
+			// Transaction markers advance offsets but are not user messages.
+			if record.Attrs.IsControl() {
+				return
+			}
 			scanned++
 			if progress != nil {
 				progress(scanned)
-			}
-			if record.Offset+1 >= endAt {
-				done[record.Partition] = true
 			}
 			key := strings.ToValidUTF8(string(record.Key), "�")
 			value := strings.ToValidUTF8(string(record.Value), "�")
@@ -694,8 +698,14 @@ func pollMessages(ctx context.Context, client *kgo.Client, req model.MessageSear
 			}
 			items = append(items, messageItemFromRecord(record))
 		})
+		// Keep only the newest requested results while scanning large topics.
+		if len(items) > req.Limit {
+			sortMessageItemsByTimeDesc(items)
+			clear(items[req.Limit:])
+			items = items[:req.Limit]
+		}
 	}
-	return items, scanned, scanned >= req.ScanLimit && len(done) < len(endBounds), nil
+	return items, scanned, req.ScanLimit > 0 && scanned >= req.ScanLimit && len(done) < len(endBounds), nil
 }
 
 func messageHeadersFromRecord(record *kgo.Record) []model.MessageHeader {

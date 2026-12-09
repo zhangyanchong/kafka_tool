@@ -17,7 +17,7 @@ const toDate = ref("");
 const toClock = ref("");
 const timeRangeEnabled = ref(false);
 const limit = ref(20);
-const scanLimit = ref(10000);
+const scanLimit = ref(100000);
 const compactResults = ref(false);
 const conditions = ref([{ id: 1, value: "" }]);
 const matchAny = ref(false);
@@ -458,9 +458,9 @@ async function copyText(text, id) {
 async function search() {
     if (loading.value)
         return;
-    const requestedScanLimit = Math.trunc(Number(scanLimit.value));
-    if (!Number.isFinite(requestedScanLimit) || requestedScanLimit < 1 || requestedScanLimit > 1000000) {
-        loadError.value = "最大查询条数必须在 1 到 1,000,000 之间";
+    const requestedScanLimit = Number(scanLimit.value);
+    if (!Number.isSafeInteger(requestedScanLimit) || requestedScanLimit < 0) {
+        loadError.value = "扫描条数必须为非负整数，0 表示不限";
         return;
     }
     scanLimit.value = requestedScanLimit;
@@ -568,7 +568,7 @@ function resetSearch() {
     conditions.value = [{ id: nextConditionId++, value: "" }];
     matchAny.value = false;
     limit.value = 20;
-    scanLimit.value = 10000;
+    scanLimit.value = 100000;
     compactResults.value = false;
     search();
 }
@@ -649,6 +649,7 @@ const __VLS_ctx = {
 let __VLS_components;
 let __VLS_intrinsics;
 let __VLS_directives;
+/** @type {__VLS_StyleScopedClasses['message-estimate-refresh']} */ ;
 /** @type {__VLS_StyleScopedClasses['message-headers']} */ ;
 /** @type {__VLS_StyleScopedClasses['message-headers']} */ ;
 /** @type {__VLS_StyleScopedClasses['message-headers']} */ ;
@@ -828,8 +829,20 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
 });
 /** @type {__VLS_StyleScopedClasses['summary-grid']} */ ;
 /** @type {__VLS_StyleScopedClasses['topic-health-summary']} */ ;
-__VLS_asFunctionalElement1(__VLS_intrinsics.article, __VLS_intrinsics.article)({});
+__VLS_asFunctionalElement1(__VLS_intrinsics.article, __VLS_intrinsics.article)({
+    ...{ class: "message-estimate-card" },
+});
+/** @type {__VLS_StyleScopedClasses['message-estimate-card']} */ ;
 __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
+__VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
+    ...{ onClick: (__VLS_ctx.loadMessageEstimate) },
+    ...{ class: "message-estimate-refresh" },
+    type: "button",
+    disabled: (__VLS_ctx.estimateLoading),
+    'aria-label': "刷新消息量估算",
+});
+/** @type {__VLS_StyleScopedClasses['message-estimate-refresh']} */ ;
+(__VLS_ctx.estimateLoading ? "刷新中…" : "刷新");
 __VLS_asFunctionalElement1(__VLS_intrinsics.strong, __VLS_intrinsics.strong)({});
 (__VLS_ctx.estimatedMessageMetric());
 __VLS_asFunctionalElement1(__VLS_intrinsics.small, __VLS_intrinsics.small)({});
@@ -907,7 +920,7 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
     ...{ onClick: (...[$event]) => {
             return (__VLS_ctx.healthCollapsed = !__VLS_ctx.healthCollapsed);
             // @ts-ignore
-            [producing, producing, produceMode, importing, stopImport, estimatedMessageMetric, estimateError, healthMetric, healthMetric, healthMetric, healthMetric, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, healthLoading, healthLoading, healthError, loadTopicHealth, healthCollapsed, healthCollapsed,];
+            [producing, producing, produceMode, importing, stopImport, loadMessageEstimate, estimateLoading, estimateLoading, estimatedMessageMetric, estimateError, healthMetric, healthMetric, healthMetric, healthMetric, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, healthLoading, healthLoading, healthError, loadTopicHealth, healthCollapsed, healthCollapsed,];
         } },
     type: "button",
     'aria-expanded': (!__VLS_ctx.healthCollapsed),
@@ -1252,8 +1265,7 @@ if (__VLS_ctx.advancedSearchOpen) {
     __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
     __VLS_asFunctionalElement1(__VLS_intrinsics.input)({
         type: "number",
-        min: "1",
-        max: "1000000",
+        min: "0",
         step: "1",
         inputmode: "numeric",
         required: true,

@@ -125,3 +125,78 @@ sh scripts/build-apps.sh window
 - `desktop/scripts/sync-frontend.mjs`：前端构建时自动同步桌面资源。
 
 上述辅助脚本仍由构建流程使用或提供独立开发、排查功能，应保留。
+
+## 单文件网页版部署（独立于桌面打包）
+
+在项目根目录一键打包，默认生成 Linux x64 程序：
+
+```bash
+sh scripts/build-web.sh
+```
+
+其他目标：`sh scripts/build-web.sh arm`（Linux ARM64）、`mac`（macOS ARM64）、
+`window`（Windows x64）、`native`（当前系统架构）、`all`（上述四个平台）。
+构建机器需要 Go 1.23.8 或更高版本、Node.js 和 npm；首次构建需要下载依赖。
+网页构建直接调用前端构建工具，不触发桌面资源同步，不修改现有桌面打包流程。
+
+将 `release/kafka-tool-web-linux-amd64` 单独复制到 Linux x64 服务器：
+
+```bash
+chmod +x kafka-tool-web-linux-amd64
+./kafka-tool-web-linux-amd64 --port 8080
+```
+
+默认监听 `0.0.0.0:8080`，其他电脑访问 `http://服务器IP:8080`；需放通对应端口，
+部署服务器需能连接 Kafka 的所有 Broker（包括 advertised.listeners 中返回的地址），
+使用 SSH 跳板时需能访问跳板机。启动参数：
+
+```bash
+./kafka-tool-web-linux-amd64 --host 0.0.0.0 --port 9090
+./kafka-tool-web-linux-amd64 --help
+```
+
+前端页面已嵌入程序，不需要单独复制网页目录，也不需要在部署机器安装 Go、Node.js、
+Nginx 或桌面运行环境。程序在前台运行，Ctrl+C 停止；长期部署可由系统服务管理。
+这是 HTTP 服务，未新增登录认证；对有网络访问权限的用户开放现有 Kafka 操作能力，
+包括发送消息和确认后的删除操作。公网使用应通过访问控制和 HTTPS 保护。
+
+### Linux 后台运行（ARM64 / ARM 麒麟示例）
+
+进入程序所在目录，执行：
+
+```bash
+chmod +x kafka-tool-web-linux-arm64
+nohup ./kafka-tool-web-linux-arm64 --port 1111 > /dev/null 2>&1 < /dev/null &
+```
+
+浏览器访问 `http://服务器IP:1111`。端口可自行修改，需放通服务器对应端口。
+Linux x64 请将文件名中的 `arm64` 换成 `amd64`，必须与实际文件名一致。
+关闭终端后仍会运行；不保存日志，不会产生不断增长的日志文件；服务器重启后需重新启动。
+
+检查是否启动（有输出表示端口正在监听）：
+
+```bash
+ss -lntp | grep ':1111'
+```
+
+如果没有输出，先前台运行查看错误：
+
+```bash
+./kafka-tool-web-linux-arm64 --port 1111
+```
+
+需要方便停止时，在后台启动命令后立即执行以下命令保存进程 ID（可选）：
+
+```bash
+echo $! > kafka-tool-web.pid
+```
+
+以后在同一目录停止：
+
+```bash
+kill "$(cat kafka-tool-web.pid)"
+```
+
+新增入口为 `backend/cmd/web`，通过 `web` 构建标签启用；现有 `backend/cmd/server`、
+`server.NewHandler()` 和桌面入口不变。需要先运行网页版打包脚本生成资源，再执行
+`cd backend && go test -tags web ./...` 验证网页入口和后端。

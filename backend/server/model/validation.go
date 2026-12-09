@@ -41,11 +41,8 @@ func NormalizeMessageSearch(req *MessageSearchRequest) (time.Time, time.Time, er
 	if req.Limit < 1 || req.Limit > 100000 {
 		return time.Time{}, time.Time{}, errors.New("返回数量必须在 1 到 100,000 之间")
 	}
-	if req.ScanLimit == 0 {
-		req.ScanLimit = 10000
-	}
-	if req.ScanLimit < 1 || req.ScanLimit > 1000000 {
-		return time.Time{}, time.Time{}, errors.New("最大查询条数必须在 1 到 1,000,000 之间")
+	if req.ScanLimit < 0 {
+		return time.Time{}, time.Time{}, errors.New("最大查询条数不能为负数，0 表示不限")
 	}
 	conditions := make([]MessageSearchCondition, 0, len(req.Conditions))
 	for _, condition := range req.Conditions {

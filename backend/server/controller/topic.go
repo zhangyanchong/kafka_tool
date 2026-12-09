@@ -239,14 +239,14 @@ func (h *Handler) SearchTopicMessages(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, model.APIResponse{Message: err.Error()})
 		return
 	}
-	client, timeout, err := logic.OpenClient(req.ConnectionRequest)
+	client, timeout, err := logic.OpenMessageSearchClient(req.ConnectionRequest)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, model.APIResponse{Message: err.Error()})
 		return
 	}
 	defer client.Close()
 	searchTimeout := messageSearchTimeout(timeout, req.ScanLimit)
-	ctx, cancel := context.WithTimeout(r.Context(), searchTimeout)
+	ctx, cancel := messageSearchContext(r.Context(), searchTimeout, req.ScanLimit)
 	defer cancel()
 	response, err := logic.FindMessages(ctx, client, topic, req, fromTime, toTime)
 	if err != nil {
@@ -291,7 +291,7 @@ func (h *Handler) StartTopicMessageSearch(w http.ResponseWriter, r *http.Request
 		return
 	}
 	searchTimeout := messageSearchTimeout(time.Duration(req.ConnectionTimeoutS)*time.Second, req.ScanLimit)
-	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
+	ctx, cancel := messageSearchContext(context.Background(), searchTimeout, req.ScanLimit)
 	task := &messageSearchTask{cancel: cancel, startedAt: time.Now()}
 	h.searchTasks.Store(taskID, task)
 	go h.runTopicMessageSearch(taskID, task, ctx, topic, req, fromTime, toTime)
@@ -301,12 +301,12 @@ func (h *Handler) StartTopicMessageSearch(w http.ResponseWriter, r *http.Request
 func (h *Handler) runTopicMessageSearch(taskID string, task *messageSearchTask, ctx context.Context, topic string, req model.MessageSearchRequest, fromTime, toTime time.Time) {
 	defer task.cancel()
 	defer h.deleteSearchTaskLater(taskID)
-	client, timeout, err := logic.OpenClient(req.ConnectionRequest)
+	client, timeout, err := logic.OpenMessageSearchClient(req.ConnectionRequest)
 	if err == nil {
 		defer client.Close()
 		if timeout > 0 {
 			var cancel context.CancelFunc
-			ctx, cancel = context.WithTimeout(ctx, messageSearchTimeout(timeout, req.ScanLimit))
+			ctx, cancel = messageSearchContext(ctx, messageSearchTimeout(timeout, req.ScanLimit), req.ScanLimit)
 			defer cancel()
 		}
 	}
@@ -377,4 +377,12 @@ func messageSearchTimeout(connectionTimeout time.Duration, scanLimit int) time.D
 		return connectionTimeout
 	}
 	return minimum
+}
+
+// Unlimited scans run until the snapshot is read or the user cancels.
+func messageSearchContext(parent context.Context, timeout time.Duration, scanLimit int) (context.Context, context.CancelFunc) {
+	if scanLimit == 0 {
+		return context.WithCancel(parent)
+	}
+	return context.WithTimeout(parent, timeout)
 }

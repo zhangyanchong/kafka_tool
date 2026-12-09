@@ -10,3 +10,5 @@ desktop/frontend/dist/
 .cache/
 *.tsbuildinfo
 /release/
+
+/backend/cmd/web/dist/

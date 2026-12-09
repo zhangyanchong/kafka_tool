@@ -44,3 +44,16 @@ func TestValidateConnectionRequiresSSHSettingsWhenEnabled(t *testing.T) {
 		t.Fatalf("valid SSH settings were rejected: %v", err)
 	}
 }
+
+func TestNormalizeMessageSearchScanLimit(t *testing.T) {
+	for _, limit := range []int{0, 1000001, -1} {
+		req := MessageSearchRequest{ConnectionRequest: ConnectionRequest{Brokers: []string{"localhost:9092"}}, ScanLimit: limit}
+		_, _, err := NormalizeMessageSearch(&req)
+		if (err != nil) != (limit < 0) {
+			t.Fatalf("scan limit %d: unexpected error %v", limit, err)
+		}
+		if req.ScanLimit != limit {
+			t.Fatalf("scan limit changed from %d to %d", limit, req.ScanLimit)
+		}
+	}
+}

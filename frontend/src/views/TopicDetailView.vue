@@ -54,7 +54,7 @@ const toDate = ref("");
 const toClock = ref("");
 const timeRangeEnabled = ref(false);
 const limit = ref(20);
-const scanLimit = ref(10000);
+const scanLimit = ref(100000);
 const compactResults = ref(false);
 const conditions = ref<SearchCondition[]>([{ id: 1, value: "" }]);
 const matchAny = ref(false);
@@ -496,9 +496,9 @@ async function copyText(text: string, id: string) {
 
 async function search() {
   if (loading.value) return;
-  const requestedScanLimit = Math.trunc(Number(scanLimit.value));
-  if (!Number.isFinite(requestedScanLimit) || requestedScanLimit < 1 || requestedScanLimit > 1000000) {
-    loadError.value = "最大查询条数必须在 1 到 1,000,000 之间";
+  const requestedScanLimit = Number(scanLimit.value);
+  if (!Number.isSafeInteger(requestedScanLimit) || requestedScanLimit < 0) {
+    loadError.value = "扫描条数必须为非负整数，0 表示不限";
     return;
   }
   scanLimit.value = requestedScanLimit;
@@ -598,7 +598,7 @@ function resetSearch() {
   conditions.value = [{ id: nextConditionId++, value: "" }];
   matchAny.value = false;
   limit.value = 20;
-  scanLimit.value = 10000;
+  scanLimit.value = 100000;
   compactResults.value = false;
   search();
 }
@@ -724,7 +724,7 @@ watch(topic, () => { stopImport.value = true; });
     </form>
 
     <div class="summary-grid topic-health-summary">
-      <article><span>消息量（估算）</span><strong>{{ estimatedMessageMetric() }}</strong><small>{{ estimateError || "分区起止 Offset 差值" }}</small></article>
+      <article class="message-estimate-card"><span>消息量（估算）</span><button class="message-estimate-refresh" type="button" :disabled="estimateLoading" aria-label="刷新消息量估算" @click="loadMessageEstimate">{{ estimateLoading ? "刷新中…" : "刷新" }}</button><strong>{{ estimatedMessageMetric() }}</strong><small>{{ estimateError || "分区起止 Offset 差值" }}</small></article>
       <article><span>分区总数</span><strong>{{ healthMetric(topicHealth?.partitions) }}</strong><small>Metadata 中的 Partition</small></article>
       <article><span>正常分区</span><strong>{{ healthMetric(topicHealth?.healthyPartitions) }}</strong><small>Leader 与副本同步正常</small></article>
       <article :class="{ warning: (topicHealth?.problemPartitions || 0) > 0 }"><span>异常分区</span><strong>{{ healthMetric(topicHealth?.problemPartitions) }}</strong><small>至少存在一项异常</small></article>
@@ -852,8 +852,8 @@ watch(topic, () => { stopImport.value = true; });
       </div>
       <div v-if="advancedSearchOpen" class="advanced-search-options">
         <label><span>显示前 N 条命中结果</span><select v-model.number="limit"><option :value="20">20 条</option><option :value="100">100 条</option><option :value="1000">1,000 条</option><option :value="10000">10,000 条</option><option :value="100000">100,000 条</option></select></label>
-        <label><span>最多扫描 N 条消息</span><input v-model.number="scanLimit" type="number" min="1" max="1000000" step="1" inputmode="numeric" required /></label>
-        <small>扫描越多，命中率越高，但耗时也会增加。</small>
+        <label><span>最多扫描 N 条消息</span><input v-model.number="scanLimit" type="number" min="0" step="1" inputmode="numeric" required /></label>
+        <small>默认扫描 100,000 条，可继续调大；0 表示不限，搜索过程中可随时取消。</small>
       </div>
       <div class="message-search-actions">
         <button type="button" class="export-button" :disabled="loading || exporting || !messages.length" @click="exportMessages">
@@ -975,6 +975,9 @@ watch(topic, () => { stopImport.value = true; });
 </template>
 
 <style scoped>
+.message-estimate-card { position: relative; }
+.message-estimate-refresh { position: absolute; top: 12px; right: 12px; padding: 4px 8px; border: 1px solid #cbd8d0; border-radius: 6px; background: #f4f8f5; color: #34473b; font-size: 12px; cursor: pointer; }
+.message-estimate-refresh:disabled { opacity: .6; cursor: wait; }
 .message-headers { padding: 10px 15px; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); font-size: 12px; }
 .message-headers summary { cursor: pointer; }
 .message-headers button { margin: 8px 0; padding: 4px 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 5px; color: inherit; background: transparent; cursor: pointer; }

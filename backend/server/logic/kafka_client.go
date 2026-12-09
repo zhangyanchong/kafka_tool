@@ -27,13 +27,13 @@ type OperationError struct {
 
 func (err *OperationError) Error() string { return err.Err.Error() }
 
-func OpenClient(req model.ConnectionRequest) (*kgo.Client, time.Duration, error) {
+func OpenClient(req model.ConnectionRequest, extraOptions ...kgo.Opt) (*kgo.Client, time.Duration, error) {
 	timeout := normalizedTimeout(req.ConnectionTimeoutS)
 	options, err := kafkaClientOptions(req, timeout)
 	if err != nil {
 		return nil, 0, err
 	}
-	client, err := kgo.NewClient(options...)
+	client, err := kgo.NewClient(append(options, extraOptions...)...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -201,4 +201,10 @@ func FriendlyKafkaError(err error) string {
 		return "SASL 认证失败，请检查认证方式、用户名和密码"
 	}
 	return message
+}
+
+// OpenMessageSearchClient retains transaction markers so finite searches can
+// reach the captured end offset even when the last record is a COMMIT or ABORT.
+func OpenMessageSearchClient(req model.ConnectionRequest) (*kgo.Client, time.Duration, error) {
+	return OpenClient(req, kgo.KeepControlRecords())
 }
