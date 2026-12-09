@@ -189,12 +189,12 @@ function todayValue() {
 
 function activateStartTime() {
   if (!fromDate.value) fromDate.value = todayValue();
-  if (!fromClock.value) fromClock.value = "00:00";
+  if (!fromClock.value) fromClock.value = "00:00:00";
 }
 
 function activateEndTime() {
   if (!toDate.value) toDate.value = todayValue();
-  if (!toClock.value) toClock.value = "23:59";
+  if (!toClock.value) toClock.value = "23:59:59";
 }
 
 function enableTimeRange() {
@@ -219,7 +219,9 @@ function toRFC3339(date: string, clock: string, fallbackClock: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error(`日期格式必须是 YYYY-MM-DD，例如 2026-07-02：${date}`);
   }
-  const value = new Date(`${date}T${clock || fallbackClock}:00`);
+  const time = clock || fallbackClock;
+  const normalizedClock = /^\d{2}:\d{2}$/.test(time) ? `${time}:00` : time;
+  const value = new Date(`${date}T${normalizedClock}`);
   const [year, month, day] = date.split("-").map(Number);
   if (
     Number.isNaN(value.getTime()) ||
@@ -507,8 +509,8 @@ async function search() {
   let normalizedFromTime = "";
   let normalizedToTime = "";
   try {
-    normalizedFromTime = toRFC3339(fromDate.value, fromClock.value, "00:00");
-    normalizedToTime = toRFC3339(toDate.value, toClock.value, "23:59");
+    normalizedFromTime = toRFC3339(fromDate.value, fromClock.value, "00:00:00");
+    normalizedToTime = toRFC3339(toDate.value, toClock.value, "23:59:59");
   } catch (reason) {
     loadError.value = reason instanceof Error ? reason.message : "日期或时间格式不正确";
     return;
@@ -833,7 +835,7 @@ watch(topic, () => { stopImport.value = true; });
           <span>开始时间（可选）</span>
           <div v-if="timeRangeEnabled" class="datetime-fields">
             <input v-model="fromDate" class="date-entry" type="date" name="message-search-from-date" autocomplete="off" lang="en-CA" aria-label="开始日期" @focus="activateStartTime" @change="closeNativePicker" />
-            <input v-model="fromClock" class="clock-entry" type="time" name="message-search-from-clock" step="60" aria-label="开始时分" @focus="activateStartTime" @change="closeNativePicker" />
+            <input v-model="fromClock" class="clock-entry" type="time" name="message-search-from-clock" step="1" aria-label="开始时分秒" @focus="activateStartTime" />
           </div>
           <button v-else type="button" class="datetime-empty" @click="enableTimeRange">未设置</button>
         </label>
@@ -841,7 +843,7 @@ watch(topic, () => { stopImport.value = true; });
           <span>结束时间（可选）</span>
           <div v-if="timeRangeEnabled" class="datetime-fields">
             <input v-model="toDate" class="date-entry" type="date" name="message-search-to-date" autocomplete="off" lang="en-CA" aria-label="结束日期" @focus="activateEndTime" @change="closeNativePicker" />
-            <input v-model="toClock" class="clock-entry" type="time" name="message-search-to-clock" step="60" aria-label="结束时分" @focus="activateEndTime" @change="closeNativePicker" />
+            <input v-model="toClock" class="clock-entry" type="time" name="message-search-to-clock" step="1" aria-label="结束时分秒" @focus="activateEndTime" />
           </div>
           <button v-else type="button" class="datetime-empty" @click="enableTimeRange">未设置</button>
         </label>

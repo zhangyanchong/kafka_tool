@@ -423,11 +423,11 @@ input:focus, textarea:focus, select:focus { border-color: #ec633f; box-shadow: 0
 .remove-condition-button:hover { color: #ff805d; background: rgba(242,96,57,.08); border-color: rgba(242,96,57,.25); }
 .add-condition-button { height: 32px; margin: 11px 0 0 35px; padding: 0 11px; }
 .add-condition-button:hover, .advanced-search-toggle:hover { color: #d9e0ea; border-color: #596371; }
-.search-options-row { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) auto; gap: 16px; align-items: end; margin-top: 20px; padding-top: 18px; border-top: 1px solid #252b35; }
+.search-options-row { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(260px, 1fr) auto; gap: 16px; align-items: end; margin-top: 20px; padding-top: 18px; border-top: 1px solid #252b35; }
 .advanced-search-toggle { height: 40px; padding: 0 13px; white-space: nowrap; }
 .advanced-search-options { display: grid; grid-template-columns: minmax(160px, .7fr) minmax(200px, 1fr) 1.5fr; gap: 16px; align-items: end; margin-top: 12px; padding: 13px; background: rgba(255,255,255,.025); border: 1px solid #2a313b; border-radius: 8px; }
 .advanced-search-options small { padding-bottom: 5px; color: #747d89; font-size: 10px; line-height: 1.45; }
-.datetime-fields { height: 40px; display: grid; grid-template-columns: minmax(132px, 1fr) 78px; align-items: stretch; overflow: hidden; background: #171b22; border: 1px solid #292f3a; border-radius: 7px; }
+.datetime-fields { height: 40px; display: grid; grid-template-columns: minmax(132px, 1fr) 120px; align-items: stretch; overflow: hidden; background: #171b22; border: 1px solid #292f3a; border-radius: 7px; }
 .datetime-fields:focus-within { border-color: #ec633f; box-shadow: 0 0 0 3px rgba(236,99,63,.09); }
 .datetime-fields input { min-width: 0; height: 38px; padding-inline: 9px; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .datetime-fields .date-entry { width: 100%; }
