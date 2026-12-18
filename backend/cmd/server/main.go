@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -14,9 +15,22 @@ import (
 )
 
 func main() {
+	dataDir := os.Getenv("KAFKA_TOOL_DATA_DIR")
+	if dataDir == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			log.Fatalf("无法确定集群配置目录: %v", err)
+		}
+		dataDir = filepath.Join(base, "kafka-tool")
+	}
+	handler, err := server.NewPersistentHandler(dataDir)
+	if err != nil {
+		log.Fatalf("初始化集群配置存储失败: %v", err)
+	}
+	log.Printf("集群配置在服务端加密保存，数据目录: %s", dataDir)
 	httpServer := &http.Server{
 		Addr:              env("KAFKA_TOOL_ADDR", "127.0.0.1:18080"),
-		Handler:           server.NewHandler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

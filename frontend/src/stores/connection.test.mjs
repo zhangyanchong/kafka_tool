@@ -78,17 +78,17 @@ test("editing overwrites the saved connection without creating a duplicate", asy
   assert.equal(store.activeId, "cluster-b");
 });
 
-test("deleting another connection preserves the active one, then deleting active clears it", () => {
+test("deleting another connection preserves the active one, then deleting active clears it", async () => {
   storage.setItem("kafka-tool.connections", JSON.stringify(savedConnections));
   storage.setItem("kafka-tool.active-connection", "cluster-a");
   setActivePinia(createPinia());
   const store = useConnectionStore();
 
-  assert.equal(store.deleteConnection("cluster-b"), true);
+  assert.equal(await store.deleteConnection("cluster-b"), true);
   assert.equal(store.activeId, "cluster-a");
   assert.equal(store.form.name, "集群 A");
 
-  assert.equal(store.deleteConnection("cluster-a"), true);
+  assert.equal(await store.deleteConnection("cluster-a"), true);
   assert.equal(store.activeId, "");
   assert.equal(storage.getItem("kafka-tool.active-connection"), null);
   assert.equal(store.connections.length, 0);
@@ -111,4 +111,33 @@ test("SSH password is persisted for the saved connection", async () => {
   assert.equal(persisted.find((item) => item.id === "cluster-a").config.sshPassword, "ssh-secret");
   assert.equal(store.activate("cluster-a"), true);
   assert.equal(store.form.sshPassword, "ssh-secret");
+});
+
+
+test("server profiles load on another browser and keep credentials off browser storage", async () => {
+  storage.setItem("kafka-tool.connections", JSON.stringify(savedConnections));
+  setActivePinia(createPinia());
+  const store = useConnectionStore();
+  const remote = { ...savedConnections[0], id: "shared", hasPassword: true, hasSSHPassword: true };
+  const requests = [];
+  globalThis.fetch = async (path, init) => {
+    requests.push({ path, init });
+    if (init?.method === "DELETE") return new Response('{"success":true}');
+    if (path === "/api/v1/connections/test") return new Response('{"success":true,"brokerCount":3}');
+    if (init?.method === "POST") return new Response(JSON.stringify(remote));
+    return new Response(JSON.stringify({ items: [remote] }));
+  };
+  await store.initialize();
+  assert.equal(store.serverMode, true);
+  assert.equal(store.activate("shared"), true);
+  assert.equal(store.form.connectionId, "shared");
+  assert.equal(store.form.password, "");
+  assert.equal(store.form.sshPassword, "");
+  store.form.password = "new-password";
+  assert.equal(await store.test(), true);
+  assert.equal(store.form.password, "");
+  assert.equal(storage.getItem("kafka-tool.connections").includes("new-password"), false);
+  await store.deleteConnection("shared");
+  assert.equal(store.connections.length, 0);
+  assert.equal(requests.at(-1).init.method, "DELETE");
 });

@@ -197,6 +197,23 @@ echo $! > kafka-tool-web.pid
 kill "$(cat kafka-tool-web.pid)"
 ```
 
-新增入口为 `backend/cmd/web`，通过 `web` 构建标签启用；现有 `backend/cmd/server`、
-`server.NewHandler()` 和桌面入口不变。需要先运行网页版打包脚本生成资源，再执行
+新增入口为 `backend/cmd/web`，通过 `web` 构建标签启用；`backend/cmd/server` 也支持服务端加密保存；
+`server.NewHandler()` 和桌面入口保持原有行为。需要先运行网页版打包脚本生成资源，再执行
 `cd backend && go test -tags web ./...` 验证网页入口和后端。
+
+### Web 版共享集群配置
+
+Web 单文件程序现在将集群配置保存在服务器，使用 AES-256-GCM 加密整个配置文件，Kafka 和 SSH 密码不会通过列表接口返回浏览器。换浏览器、换电脑访问同一个服务实例后，选择集群即可使用。编辑时密码留空表示保留原值；删除配置对所有访问者生效，不删除 Kafka 数据。桌面版仍采用原有本地配置方式。
+
+默认数据目录为运行账号的系统配置目录下 `kafka-tool`（Linux 通常为 `~/.config/kafka-tool`）。可用 `--data-dir /path/to/private-data` 或环境变量 `KAFKA_TOOL_DATA_DIR` 固定目录；容器部署须挂载持久卷。配置文件 `connections.enc` 和密钥 `connections.key` 必须一起备份，并限制运行账号之外的访问。丢失密钥后无法恢复密码，程序会拒绝覆盖已有加密文件。不要将密钥提交到代码仓库或放入静态资源目录。该文件存储适合单实例运行，同一目录不可由多个进程同时写入。
+
+这是共享管理服务，目前没有应用内用户隔离：能访问该服务的人可以使用、编辑或删除共享集群。跨机器部署请通过带身份认证的 HTTPS 反向代理提供访问，并限制直接访问后端端口；磁盘加密不替代传输加密和访问控制。
+
+升级后首页会显示当前浏览器的旧配置导入入口，测试并保存后写入服务端。旧版没有保存 Kafka 密码，需要在首次导入时补填一次。旧 SSH 密码只在首次加载时用于迁移，随后清除浏览器持久存储中的明文密码。
+
+
+### 开发环境测试服务端保存
+
+运行 `sh ./scripts/dev.sh restart`，访问 http://127.0.0.1:5173 添加并保存集群，然后用无痕窗口访问相同地址，集群可直接使用。再次 restart 后配置仍会保留。
+
+开发脚本默认将加密配置和密钥保存在项目的 `.dev/data`，与独立 Web 程序的数据目录分开，避免两个进程同时写同一份文件。不要删除此目录；它已由 `.dev/` 忽略规则排除在 Git 之外。需要指定其他位置时可运行 `KAFKA_TOOL_DATA_DIR=/absolute/private/path sh ./scripts/dev.sh restart`。直接运行 `backend/cmd/server` 时，也支持此环境变量；未设置则使用系统配置目录下的 `kafka-tool`。

@@ -13,7 +13,7 @@ onBeforeUnmount(() => renderTheme(currentTheme.value));
 
 function enterCluster(id: string) {
   if (!store.activate(id)) return;
-  if ((store.usesSasl && !store.form.password) || (store.form.sshEnabled && !store.form.sshPassword)) {
+  if (!store.serverMode && ((store.usesSasl && !store.form.password) || (store.form.sshEnabled && !store.form.sshPassword))) {
     router.push({ path: "/connect", query: { id } });
     return;
   }
@@ -28,9 +28,10 @@ function deleteCluster(id: string, name: string) {
   pendingDeletion.value = { id, name };
 }
 
-function confirmDeleteCluster() {
+async function confirmDeleteCluster() {
   if (!pendingDeletion.value) return;
-  store.deleteConnection(pendingDeletion.value.id);
+  try { await store.deleteConnection(pendingDeletion.value.id); }
+  catch (error) { store.error = error instanceof Error ? error.message : String(error); return; }
   pendingDeletion.value = null;
 }
 
@@ -75,6 +76,7 @@ function formatTime(value: string) {
         <p>选择一个已保存的集群进入管理，或添加新的连接。</p>
       </div>
 
+      <p v-if="store.error" role="alert">{{ store.error }}</p>
       <div v-if="store.connections.length" class="cluster-grid">
         <article
           v-for="connection in store.connections"
@@ -137,7 +139,7 @@ function formatTime(value: string) {
       <section class="app-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-cluster-title">
         <span class="app-dialog-kicker">删除连接</span>
         <h2 id="delete-cluster-title">删除集群“{{ pendingDeletion.name }}”？</h2>
-        <p>此操作只会删除本地保存的连接配置，不会影响 Kafka 服务端数据。</p>
+        <p>{{ store.serverMode ? "将删除服务端共享配置，所有浏览器都会生效。" : "将删除本地连接配置。" }}不会影响 Kafka 数据。</p>
         <div class="app-dialog-actions">
           <button type="button" class="app-dialog-cancel" @click="pendingDeletion = null">取消</button>
           <button type="button" class="app-dialog-danger" @click="confirmDeleteCluster">确认删除</button>

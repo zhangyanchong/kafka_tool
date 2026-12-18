@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import { testConnection } from "../api/connections.js";
+import { testConnection, loadServerConnections, saveServerConnection, deleteServerConnection } from "../api/connections.js";
 const LEGACY_STORAGE_KEY = "kafka-tool.connection";
 const STORAGE_KEY = "kafka-tool.connections";
 const ACTIVE_KEY = "kafka-tool.active-connection";
@@ -27,7 +27,7 @@ function withoutKafkaPassword(payload) {
 function loadConnections() {
     try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-        if (Array.isArray(saved)) {
+        if (localStorage.getItem(STORAGE_KEY) !== null && Array.isArray(saved)) {
             return saved.map((item) => ({
                 ...item,
                 config: withoutKafkaPassword({ ...defaults, ...item.config }),
@@ -52,6 +52,31 @@ function loadConnections() {
 }
 export const useConnectionStore = defineStore("connection", () => {
     const connections = ref(loadConnections());
+    const serverMode = ref(false);
+    const legacyConnections = ref([]);
+    async function initialize() {
+        const remote = await loadServerConnections();
+        if (remote === null)
+            return;
+        legacyConnections.value = connections.value;
+        serverMode.value = true;
+        connections.value = remote;
+        const id = localStorage.getItem(ACTIVE_KEY);
+        if (id && remote.some(item => item.id === id))
+            activate(id);
+        else
+            beginAdd();
+        // Credentials are never cached in browser storage in server mode.
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(legacyConnections.value.map(item => ({ ...item, config: { ...item.config, password: "", sshPassword: "" } }))));
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
+    function importLegacy(id) {
+        const item = legacyConnections.value.find(item => item.id === id);
+        if (!item)
+            return;
+        beginAdd();
+        form.value = { ...item.config, brokers: [...item.config.brokers] };
+    }
     const runtimeSecrets = new Map();
     const initialActiveId = localStorage.getItem(ACTIVE_KEY) || "";
     const initialConnection = connections.value.find((item) => item.id === initialActiveId);
@@ -83,6 +108,7 @@ export const useConnectionStore = defineStore("connection", () => {
         const secrets = runtimeSecrets.get(id);
         form.value = {
             ...withoutKafkaPassword(connection.config),
+            ...(serverMode.value ? { connectionId: id, sshPassword: "" } : {}),
             password: secrets?.password || "",
         };
         result.value = connection.lastConnectedAt
@@ -100,13 +126,16 @@ export const useConnectionStore = defineStore("connection", () => {
         const secrets = runtimeSecrets.get(id);
         form.value = {
             ...withoutKafkaPassword(connection.config),
+            ...(serverMode.value ? { connectionId: id, sshPassword: "" } : {}),
             password: secrets?.password || "",
         };
         result.value = null;
         error.value = "";
         return true;
     }
-    function deleteConnection(id) {
+    async function deleteConnection(id) {
+        if (serverMode.value)
+            await deleteServerConnection(id);
         const index = connections.value.findIndex((item) => item.id === id);
         if (index === -1)
             return false;
@@ -121,10 +150,23 @@ export const useConnectionStore = defineStore("connection", () => {
             error.value = "";
             localStorage.removeItem(ACTIVE_KEY);
         }
-        persistConnections();
+        if (!serverMode.value)
+            persistConnections();
         return true;
     }
-    function saveCurrentConnection() {
+    async function saveCurrentConnection() {
+        if (serverMode.value) {
+            const saved = await saveServerConnection({ id: editingId.value || activeId.value || undefined, config: form.value, brokerCount: result.value?.brokerCount || 0 });
+            const index = connections.value.findIndex(item => item.id === saved.id);
+            if (index < 0)
+                connections.value.push(saved);
+            else
+                connections.value[index] = saved;
+            const testedResult = result.value;
+            activate(saved.id);
+            result.value = testedResult;
+            return;
+        }
         const id = editingId.value || activeId.value || createId();
         const saved = {
             id,
@@ -158,7 +200,7 @@ export const useConnectionStore = defineStore("connection", () => {
         error.value = "";
         try {
             result.value = await testConnection(form.value);
-            saveCurrentConnection();
+            await saveCurrentConnection();
             return true;
         }
         catch (reason) {
@@ -196,6 +238,10 @@ export const useConnectionStore = defineStore("connection", () => {
         }
     }
     return {
+        initialize,
+        serverMode,
+        legacyConnections,
+        importLegacy,
         diagnostics,
         connections,
         activeId,

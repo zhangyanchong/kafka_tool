@@ -137,8 +137,8 @@ export function readTopicMessage(topic, payload, partition, offset) {
         ...payload, partition, offset,
     });
 }
-export function produceTopicMessage(topic, payload, key, value) {
-    return postKafka(`/api/v1/topics/${encodeURIComponent(topic)}/messages/produce`, { ...payload, key, value });
+export function produceTopicMessage(topic, payload, key, value, partition) {
+    return postKafka(`/api/v1/topics/${encodeURIComponent(topic)}/messages/produce`, { ...payload, key, value, ...(partition === undefined ? {} : { partition }) });
 }
 export function listConsumers(payload) {
     return postKafka("/api/v1/consumers/list", payload);
@@ -155,4 +155,23 @@ export function fetchMetricSnapshot(payload, topic, groupId) {
         topic,
         groupId,
     });
+}
+export async function loadServerConnections() {
+    const response = await fetchBackend("/api/v1/connections");
+    if (response.status === 404)
+        return null;
+    const body = await readResponse(response);
+    if (!response.ok || !Array.isArray(body.items))
+        throw new Error(body.message || "读取服务端集群配置失败");
+    return body.items;
+}
+export function saveServerConnection(connection) {
+    return postKafka("/api/v1/connections", connection);
+}
+export async function deleteServerConnection(id) {
+    const response = await fetchBackend(`/api/v1/connections/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!response.ok) {
+        const body = await readResponse(response);
+        throw new Error(body.message);
+    }
 }

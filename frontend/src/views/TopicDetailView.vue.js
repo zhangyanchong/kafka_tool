@@ -55,6 +55,9 @@ const confirmedTopicAction = ref(null);
 const showProduceForm = ref(false);
 const producing = ref(false);
 const produceMode = ref("text");
+const partitionMode = ref("auto");
+const messagePartition = ref(0);
+const selectedPartition = () => partitionMode.value === "manual" ? messagePartition.value : undefined;
 const importFile = ref(null);
 const importing = ref(false);
 const importProgress = ref("");
@@ -76,6 +79,7 @@ async function importMessages() {
         return;
     const payload = { ...connection.form, brokers: [...connection.form.brokers] };
     const key = messageKey.value;
+    const partition = selectedPartition();
     producing.value = true;
     importing.value = true;
     stopImport.value = false;
@@ -93,7 +97,7 @@ async function importMessages() {
                 continue;
             importProgress.value = `正在发送第 ${lineNumber} 行，已成功 ${sent} 条`;
             inFlight = true;
-            await produceTopicMessage(targetTopic, payload, key, line.value);
+            await produceTopicMessage(targetTopic, payload, key, line.value, partition);
             inFlight = false;
             sent++;
         }
@@ -394,7 +398,7 @@ async function produceMessage() {
     producing.value = true;
     produceError.value = "";
     try {
-        const result = await produceTopicMessage(topic.value, connection.form, messageKey.value, messageValue.value);
+        const result = await produceTopicMessage(topic.value, connection.form, messageKey.value, messageValue.value, selectedPartition());
         produceSuccess.value = `发送成功：已写入分区 ${result.partition}，Offset ${result.offset}`;
         messageKey.value = "";
         messageValue.value = "";
@@ -717,13 +721,14 @@ if (__VLS_ctx.showProduceForm) {
     __VLS_asFunctionalElement1(__VLS_intrinsics.strong, __VLS_intrinsics.strong)({});
     __VLS_asFunctionalElement1(__VLS_intrinsics.small, __VLS_intrinsics.small)({});
     (__VLS_ctx.topic);
+    (__VLS_ctx.partitionMode === "auto" ? "Kafka 将自动选择分区。" : "消息将写入指定分区。");
     __VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
         ...{ onClick: (...[$event]) => {
                 if (!(__VLS_ctx.showProduceForm))
                     throw 0;
                 return (__VLS_ctx.showProduceForm = false);
                 // @ts-ignore
-                [topic, topic, openProduceForm, deletingTopic, showProduceForm, showProduceForm, produceMessage,];
+                [topic, topic, openProduceForm, deletingTopic, showProduceForm, showProduceForm, produceMessage, partitionMode,];
             } },
         type: "button",
         disabled: (__VLS_ctx.producing),
@@ -735,6 +740,36 @@ if (__VLS_ctx.showProduceForm) {
         placeholder: "留空则发送无 Key 消息",
     });
     (__VLS_ctx.messageKey);
+    __VLS_asFunctionalElement1(__VLS_intrinsics.label, __VLS_intrinsics.label)({});
+    __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
+    __VLS_asFunctionalElement1(__VLS_intrinsics.select, __VLS_intrinsics.select)({
+        value: (__VLS_ctx.partitionMode),
+        disabled: (__VLS_ctx.producing),
+    });
+    __VLS_asFunctionalElement1(__VLS_intrinsics.option, __VLS_intrinsics.option)({
+        value: "auto",
+    });
+    __VLS_asFunctionalElement1(__VLS_intrinsics.option, __VLS_intrinsics.option)({
+        value: "manual",
+    });
+    if (__VLS_ctx.partitionMode === 'manual') {
+        __VLS_asFunctionalElement1(__VLS_intrinsics.label, __VLS_intrinsics.label)({});
+        __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
+        __VLS_asFunctionalElement1(__VLS_intrinsics.select, __VLS_intrinsics.select)({
+            value: (__VLS_ctx.messagePartition),
+            disabled: (__VLS_ctx.producing),
+            required: true,
+        });
+        for (const [item] of __VLS_vFor((__VLS_ctx.topicHealth?.items || []))) {
+            __VLS_asFunctionalElement1(__VLS_intrinsics.option, __VLS_intrinsics.option)({
+                key: (item.partition),
+                value: (item.partition),
+            });
+            (item.partition);
+            // @ts-ignore
+            [partitionMode, partitionMode, producing, producing, producing, producing, messageKey, messagePartition, topicHealth,];
+        }
+    }
     __VLS_asFunctionalElement1(__VLS_intrinsics.label, __VLS_intrinsics.label)({});
     __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
     __VLS_asFunctionalElement1(__VLS_intrinsics.select, __VLS_intrinsics.select)({
@@ -812,7 +847,7 @@ if (__VLS_ctx.showProduceForm) {
                     __VLS_ctx.stopImport = true;
                     __VLS_ctx.importProgress = '正在停止，等待当前消息发送结束…';
                     // @ts-ignore
-                    [producing, producing, producing, producing, producing, messageKey, produceMode, produceMode, messageValue, selectImportFile, importFile, importFile, importFile, formatBytes, importProgress, importProgress, importProgress, produceError, produceError, produceSuccess, produceSuccess, importing, stopImport,];
+                    [producing, producing, producing, produceMode, produceMode, messageValue, selectImportFile, importFile, importFile, importFile, formatBytes, importProgress, importProgress, importProgress, produceError, produceError, produceSuccess, produceSuccess, importing, stopImport,];
                 } },
             type: "button",
             disabled: (__VLS_ctx.stopImport),
@@ -922,7 +957,7 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
     ...{ onClick: (...[$event]) => {
             return (__VLS_ctx.healthCollapsed = !__VLS_ctx.healthCollapsed);
             // @ts-ignore
-            [producing, producing, produceMode, importing, stopImport, loadMessageEstimate, estimateLoading, estimateLoading, estimatedMessageMetric, estimateError, healthMetric, healthMetric, healthMetric, healthMetric, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, healthLoading, healthLoading, healthError, loadTopicHealth, healthCollapsed, healthCollapsed,];
+            [producing, producing, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, topicHealth, produceMode, importing, stopImport, loadMessageEstimate, estimateLoading, estimateLoading, estimatedMessageMetric, estimateError, healthMetric, healthMetric, healthMetric, healthMetric, healthLoading, healthLoading, healthError, loadTopicHealth, healthCollapsed, healthCollapsed,];
         } },
     type: "button",
     'aria-expanded': (!__VLS_ctx.healthCollapsed),

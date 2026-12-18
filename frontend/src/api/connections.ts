@@ -5,6 +5,7 @@ export type SecurityProtocol =
   | "SASL_SSL";
 
 export interface ConnectionPayload {
+  connectionId?: string;
   name: string;
   brokers: string[];
   securityProtocol: SecurityProtocol;
@@ -408,10 +409,11 @@ export function produceTopicMessage(
   payload: ConnectionPayload,
   key: string,
   value: string,
+  partition?: number,
 ) {
   return postKafka<ProducedMessage>(
     `/api/v1/topics/${encodeURIComponent(topic)}/messages/produce`,
-    { ...payload, key, value },
+    { ...payload, key, value, ...(partition === undefined ? {} : { partition }) },
   );
 }
 
@@ -450,4 +452,27 @@ export function fetchMetricSnapshot(
     topic,
     groupId,
   });
+}
+
+export interface ServerConnection {
+  id: string;
+  config: ConnectionPayload;
+  brokerCount: number;
+  lastConnectedAt: string;
+  hasPassword: boolean;
+  hasSSHPassword: boolean;
+}
+export async function loadServerConnections(): Promise<ServerConnection[] | null> {
+  const response = await fetchBackend("/api/v1/connections");
+  if (response.status === 404) return null;
+  const body = await readResponse<{ items: ServerConnection[]; message?: string }>(response);
+  if (!response.ok || !Array.isArray(body.items)) throw new Error(body.message || "读取服务端集群配置失败");
+  return body.items;
+}
+export function saveServerConnection(connection: { id?: string; config: ConnectionPayload; brokerCount: number }) {
+  return postKafka<ServerConnection>("/api/v1/connections", connection);
+}
+export async function deleteServerConnection(id: string) {
+  const response = await fetchBackend(`/api/v1/connections/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!response.ok) { const body = await readResponse<{ message: string }>(response); throw new Error(body.message); }
 }

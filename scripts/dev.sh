@@ -11,6 +11,9 @@ FRONTEND_PID_FILE="$STATE_DIR/frontend.pid"
 BACKEND_LOG="$STATE_DIR/backend.log"
 FRONTEND_LOG="$STATE_DIR/frontend.log"
 BACKEND_BIN="$STATE_DIR/kafka-tool-server"
+# Keep development profiles separate from standalone Web deployments.
+KAFKA_TOOL_DATA_DIR=${KAFKA_TOOL_DATA_DIR:-"$STATE_DIR/data"}
+export KAFKA_TOOL_DATA_DIR
 
 mkdir -p "$STATE_DIR"
 
@@ -156,6 +159,7 @@ start_all() {
   echo "启动完成："
   echo "  前端：http://127.0.0.1:5173"
   echo "  后端：http://127.0.0.1:18080"
+  echo "  集群配置目录：$KAFKA_TOOL_DATA_DIR"
   echo "  前端 PID：$frontend_pid"
   echo "  后端 PID：$backend_pid"
 }

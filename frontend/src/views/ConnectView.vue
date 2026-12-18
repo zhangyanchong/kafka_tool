@@ -33,7 +33,7 @@ onMounted(() => {
     : connectionId
       ? store.activate(connectionId)
       : false;
-  if (!loaded) store.beginAdd();
+  if (!loaded && route.query.legacy !== "1") store.beginAdd();
   brokerText.value = store.form.brokers.join("\n");
 });
 onBeforeUnmount(() => renderTheme(currentTheme.value));
@@ -71,7 +71,7 @@ async function submit() {
         </div>
         <div class="signal-foot"><span>PRODUCE</span><span>CONSUME</span><span>LAG</span></div>
       </div>
-      <small>只读监控 · Kafka 密码不会保存到本地</small>
+      <small>{{ store.serverMode ? "共享集群 · 密码在服务端加密保存" : "Kafka 密码不会保存到本地" }}</small>
     </section>
 
     <section class="form-panel">
@@ -80,8 +80,8 @@ async function submit() {
           <RouterLink class="back-link" to="/">← 返回集群列表</RouterLink>
           <span class="step">{{ editing ? "EDIT CLUSTER" : reconnecting ? "RECONNECT" : "ADD / CONNECT" }}</span>
           <h2>{{ editing ? "修改 Kafka 集群" : reconnecting ? "连接 Kafka 集群" : "添加 Kafka 集群" }}</h2>
-          <p v-if="editing">修改配置后需要重新测试连接；Kafka 密码不会保存在本地。</p>
-          <p v-else-if="reconnecting">Kafka 密码不会保存在本地；SSH 密码会从该连接的本机配置中自动回填。</p>
+          <p v-if="editing">{{ store.serverMode ? "修改后重新测试并保存；密码留空则保留已保存的密码。" : "修改配置后需要重新测试连接；Kafka 密码不会保存在本地。" }}</p>
+          <p v-else-if="reconnecting">{{ store.serverMode ? "服务端自动使用已保存的凭据；密码留空保持不变。" : "Kafka 密码需要重新输入。" }}</p>
           <p v-else>添加一个 Broker 即可发现整个集群，也可以填写多个地址提高连接可用性。</p>
         </header>
 
@@ -185,7 +185,7 @@ async function submit() {
                   <input
                     v-model="store.form.sshPassword"
                     :type="showSSHPassword ? 'text' : 'password'"
-                    required
+                    :required="!store.serverMode || !store.form.connectionId"
                     autocomplete="current-password"
                     placeholder="••••••••"
                   />
@@ -193,7 +193,7 @@ async function submit() {
                 </div>
               </label>
             </div>
-            <small>SSH 主机密钥暂不校验；SSH 密码会保存在本机的连接配置中。</small>
+            <small>SSH 主机密钥暂不校验。{{ store.serverMode ? "SSH 密码在服务端加密保存，留空保持不变。" : "SSH 密码保存在本机连接配置中。" }}</small>
           </template>
 
           <div v-if="store.result" class="notice success">

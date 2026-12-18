@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
@@ -27,14 +28,24 @@ import (
 var assets embed.FS
 
 type config struct {
-	host string
-	port int
+	host    string
+	port    int
+	dataDir string
 }
 
 func parseConfig(args []string, output io.Writer) (config, error) {
 	c := config{}
 	flags := flag.NewFlagSet("kafka-tool-web", flag.ContinueOnError)
 	flags.SetOutput(output)
+	defaultDir := os.Getenv("KAFKA_TOOL_DATA_DIR")
+	if defaultDir == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			return c, err
+		}
+		defaultDir = filepath.Join(base, "kafka-tool")
+	}
+	flags.StringVar(&c.dataDir, "data-dir", defaultDir, "集群配置与加密密钥保存目录")
 	flags.StringVar(&c.host, "host", "0.0.0.0", "监听地址，默认允许其他电脑访问")
 	flags.IntVar(&c.port, "port", 8080, "HTTP 端口（1–65535）")
 	if err := flags.Parse(args); err != nil {
@@ -69,6 +80,10 @@ func run(c config) error {
 	if _, err := fs.Stat(frontend, "index.html"); err != nil {
 		return fmt.Errorf("网页资源不完整，请使用 scripts/build-web.sh 重新打包: %w", err)
 	}
+	api, err := server.NewPersistentHandler(c.dataDir)
+	if err != nil {
+		return fmt.Errorf("初始化集群配置存储失败: %w", err)
+	}
 	address := net.JoinHostPort(c.host, strconv.Itoa(c.port))
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
@@ -76,7 +91,7 @@ func run(c config) error {
 	}
 	defer listener.Close()
 	srv := &http.Server{
-		Handler:           newWebHandler(frontend, server.NewHandler()),
+		Handler:           newWebHandler(frontend, api),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

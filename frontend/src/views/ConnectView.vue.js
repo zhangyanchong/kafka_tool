@@ -29,7 +29,7 @@ onMounted(() => {
         : connectionId
             ? store.activate(connectionId)
             : false;
-    if (!loaded)
+    if (!loaded && route.query.legacy !== "1")
         store.beginAdd();
     brokerText.value = store.form.brokers.join("\n");
 });
@@ -114,6 +114,7 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
 __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
 __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
 __VLS_asFunctionalElement1(__VLS_intrinsics.small, __VLS_intrinsics.small)({});
+(__VLS_ctx.store.serverMode ? "共享集群 · 密码在服务端加密保存" : "Kafka 密码不会保存到本地");
 __VLS_asFunctionalElement1(__VLS_intrinsics.section, __VLS_intrinsics.section)({
     ...{ class: "form-panel" },
 });
@@ -137,6 +138,8 @@ const __VLS_2 = __VLS_1({
 }, ...__VLS_functionalComponentArgsRest(__VLS_1));
 /** @type {__VLS_StyleScopedClasses['back-link']} */ ;
 const { default: __VLS_5 } = __VLS_3.slots;
+// @ts-ignore
+[store,];
 var __VLS_3;
 __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({
     ...{ class: "step" },
@@ -147,9 +150,11 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.h2, __VLS_intrinsics.h2)({});
 (__VLS_ctx.editing ? "修改 Kafka 集群" : __VLS_ctx.reconnecting ? "连接 Kafka 集群" : "添加 Kafka 集群");
 if (__VLS_ctx.editing) {
     __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({});
+    (__VLS_ctx.store.serverMode ? "修改后重新测试并保存；密码留空则保留已保存的密码。" : "修改配置后需要重新测试连接；Kafka 密码不会保存在本地。");
 }
 else if (__VLS_ctx.reconnecting) {
     __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({});
+    (__VLS_ctx.store.serverMode ? "服务端自动使用已保存的凭据；密码留空保持不变。" : "Kafka 密码需要重新输入。");
 }
 else {
     __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({});
@@ -263,7 +268,7 @@ if (__VLS_ctx.store.usesSasl) {
                     throw 0;
                 return (__VLS_ctx.showPassword = !__VLS_ctx.showPassword);
                 // @ts-ignore
-                [editing, editing, editing, reconnecting, reconnecting, reconnecting, submit, store, store, store, store, store, store, store, brokerCount, brokerText, showPassword, showPassword, showPassword,];
+                [store, store, store, store, store, store, store, store, store, editing, editing, editing, reconnecting, reconnecting, reconnecting, submit, brokerCount, brokerText, showPassword, showPassword, showPassword,];
             } },
         type: "button",
     });
@@ -322,7 +327,7 @@ if (__VLS_ctx.store.form.sshEnabled) {
     /** @type {__VLS_StyleScopedClasses['password']} */ ;
     __VLS_asFunctionalElement1(__VLS_intrinsics.input)({
         type: (__VLS_ctx.showSSHPassword ? 'text' : 'password'),
-        required: true,
+        required: (!__VLS_ctx.store.serverMode || !__VLS_ctx.store.form.connectionId),
         autocomplete: "current-password",
         placeholder: "••••••••",
     });
@@ -333,12 +338,13 @@ if (__VLS_ctx.store.form.sshEnabled) {
                     throw 0;
                 return (__VLS_ctx.showSSHPassword = !__VLS_ctx.showSSHPassword);
                 // @ts-ignore
-                [store, store, store, store, store, store, store, showPassword, showSSHPassword, showSSHPassword, showSSHPassword,];
+                [store, store, store, store, store, store, store, store, store, showPassword, showSSHPassword, showSSHPassword, showSSHPassword,];
             } },
         type: "button",
     });
     (__VLS_ctx.showSSHPassword ? "隐藏" : "显示");
     __VLS_asFunctionalElement1(__VLS_intrinsics.small, __VLS_intrinsics.small)({});
+    (__VLS_ctx.store.serverMode ? "SSH 密码在服务端加密保存，留空保持不变。" : "SSH 密码保存在本机连接配置中。");
 }
 if (__VLS_ctx.store.result) {
     __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
@@ -399,6 +405,6 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
 __VLS_asFunctionalElement1(__VLS_intrinsics.b, __VLS_intrinsics.b)({});
 (__VLS_ctx.store.testing ? "···" : "→");
 // @ts-ignore
-[editing, store, store, store, store, store, store, store, store, store, store, showSSHPassword, copyDiagnostics, copyStatus,];
+[store, store, store, store, store, store, store, store, store, store, store, editing, showSSHPassword, copyDiagnostics, copyStatus,];
 const __VLS_export = (await import('vue')).defineComponent({});
 export default {};

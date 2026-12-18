@@ -78,6 +78,9 @@ func NormalizeProduceMessage(req *ProduceMessageRequest) error {
 	if err := ValidateConnection(req.ConnectionRequest); err != nil {
 		return err
 	}
+	if req.Partition != nil && *req.Partition < 0 {
+		return errors.New("分区编号必须为非负整数")
+	}
 	if strings.TrimSpace(req.Value) == "" {
 		return errors.New("消息内容不能为空")
 	}

@@ -363,10 +363,12 @@ func FindTopicHealth(ctx context.Context, client *kgo.Client, topic string) (mod
 	return response, nil
 }
 
-func ProduceTopicMessage(ctx context.Context, client *kgo.Client, topic string, key string, value string) (model.ProducedMessageResponse, error) {
-	record, err := client.ProduceSync(ctx, &kgo.Record{
-		Topic: topic, Key: []byte(key), Value: []byte(value),
-	}).First()
+func ProduceTopicMessage(ctx context.Context, client *kgo.Client, topic string, key string, value string, partition *int32) (model.ProducedMessageResponse, error) {
+	message := &kgo.Record{Topic: topic, Key: []byte(key), Value: []byte(value)}
+	if partition != nil {
+		message.Partition = *partition
+	}
+	record, err := client.ProduceSync(ctx, message).First()
 	if err != nil {
 		return model.ProducedMessageResponse{}, err
 	}

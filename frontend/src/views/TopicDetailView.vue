@@ -92,6 +92,9 @@ const confirmedTopicAction = ref<"delete" | "recreate" | null>(null);
 const showProduceForm = ref(false);
 const producing = ref(false);
 const produceMode = ref("text");
+const partitionMode = ref("auto");
+const messagePartition = ref(0);
+const selectedPartition = () => partitionMode.value === "manual" ? messagePartition.value : undefined;
 const importFile = ref<File | null>(null);
 const importing = ref(false);
 const importProgress = ref("");
@@ -112,6 +115,7 @@ async function importMessages() {
   if (producing.value) return;
   const payload = { ...connection.form, brokers: [...connection.form.brokers] };
   const key = messageKey.value;
+  const partition = selectedPartition();
   producing.value = true;
   importing.value = true;
   stopImport.value = false;
@@ -127,7 +131,7 @@ async function importMessages() {
       if (!line.value.trim()) continue;
       importProgress.value = `正在发送第 ${lineNumber} 行，已成功 ${sent} 条`;
       inFlight = true;
-      await produceTopicMessage(targetTopic, payload, key, line.value);
+      await produceTopicMessage(targetTopic, payload, key, line.value, partition);
       inFlight = false;
       sent++;
     }
@@ -436,7 +440,7 @@ async function produceMessage() {
   producing.value = true;
   produceError.value = "";
   try {
-    const result = await produceTopicMessage(topic.value, connection.form, messageKey.value, messageValue.value);
+    const result = await produceTopicMessage(topic.value, connection.form, messageKey.value, messageValue.value, selectedPartition());
     produceSuccess.value = `发送成功：已写入分区 ${result.partition}，Offset ${result.offset}`;
     messageKey.value = "";
     messageValue.value = "";
@@ -690,12 +694,25 @@ watch(topic, () => { stopImport.value = true; });
 
     <form v-if="showProduceForm" class="produce-card" @submit.prevent="produceMessage">
       <div class="produce-card-heading">
-        <div><strong>添加数据</strong><small>消息会写入 {{ topic }}；Kafka 将自动选择分区。</small></div>
+        <div><strong>添加数据</strong><small>消息会写入 {{ topic }}；{{ partitionMode === "auto" ? "Kafka 将自动选择分区。" : "消息将写入指定分区。" }}</small></div>
         <button type="button" :disabled="producing" @click="showProduceForm = false">取消</button>
       </div>
       <label>
         <span>Key（可选）</span>
         <input v-model="messageKey" :disabled="producing" placeholder="留空则发送无 Key 消息" />
+      </label>
+      <label>
+        <span>分区</span>
+        <select v-model="partitionMode" :disabled="producing">
+          <option value="auto">自动选择（默认）</option>
+          <option value="manual">指定分区</option>
+        </select>
+      </label>
+      <label v-if="partitionMode === 'manual'">
+        <span>分区编号</span>
+        <select v-model="messagePartition" :disabled="producing" required>
+          <option v-for="item in topicHealth?.items || []" :key="item.partition" :value="item.partition">{{ item.partition }}</option>
+        </select>
       </label>
       <label>
         <span>输入方式</span>

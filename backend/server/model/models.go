@@ -43,8 +43,9 @@ type MessageSearchCondition struct {
 
 type ProduceMessageRequest struct {
 	ConnectionRequest
-	Key   string `json:"key"`
-	Value string `json:"value"`
+	Key       string `json:"key"`
+	Value     string `json:"value"`
+	Partition *int32 `json:"partition,omitempty"`
 }
 
 type CreateTopicRequest struct {

@@ -12,3 +12,8 @@ desktop/frontend/dist/
 /release/
 
 /backend/cmd/web/dist/
+
+# Server-side cluster credentials and their encryption key
+connections.key
+connections.enc
+.connections-*

@@ -8,6 +8,8 @@ import (
 
 	"kafka-tool/backend/server/logic"
 	"kafka-tool/backend/server/model"
+
+	"github.com/twmb/franz-go/pkg/kgo"
 )
 
 func (h *Handler) ListTopics(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +83,11 @@ func (h *Handler) ProduceTopicMessage(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, model.APIResponse{Message: err.Error()})
 		return
 	}
-	client, timeout, err := logic.OpenClient(req.ConnectionRequest)
+	var options []kgo.Opt
+	if req.Partition != nil {
+		options = append(options, kgo.RecordPartitioner(kgo.ManualPartitioner()))
+	}
+	client, timeout, err := logic.OpenClient(req.ConnectionRequest, options...)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, model.APIResponse{Message: err.Error()})
 		return
@@ -89,7 +95,7 @@ func (h *Handler) ProduceTopicMessage(w http.ResponseWriter, r *http.Request) {
 	defer client.Close()
 	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
-	response, err := logic.ProduceTopicMessage(ctx, client, topic, req.Key, req.Value)
+	response, err := logic.ProduceTopicMessage(ctx, client, topic, req.Key, req.Value, req.Partition)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, model.APIResponse{Message: logic.FriendlyKafkaError(err)})
 		return

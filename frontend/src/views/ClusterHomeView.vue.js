@@ -10,7 +10,7 @@ onBeforeUnmount(() => renderTheme(currentTheme.value));
 function enterCluster(id) {
     if (!store.activate(id))
         return;
-    if ((store.usesSasl && !store.form.password) || (store.form.sshEnabled && !store.form.sshPassword)) {
+    if (!store.serverMode && ((store.usesSasl && !store.form.password) || (store.form.sshEnabled && !store.form.sshPassword))) {
         router.push({ path: "/connect", query: { id } });
         return;
     }
@@ -22,10 +22,16 @@ function editCluster(id) {
 function deleteCluster(id, name) {
     pendingDeletion.value = { id, name };
 }
-function confirmDeleteCluster() {
+async function confirmDeleteCluster() {
     if (!pendingDeletion.value)
         return;
-    store.deleteConnection(pendingDeletion.value.id);
+    try {
+        await store.deleteConnection(pendingDeletion.value.id);
+    }
+    catch (error) {
+        store.error = error instanceof Error ? error.message : String(error);
+        return;
+    }
     pendingDeletion.value = null;
 }
 function formatTime(value) {
@@ -136,6 +142,12 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({
 /** @type {__VLS_StyleScopedClasses['eyebrow']} */ ;
 __VLS_asFunctionalElement1(__VLS_intrinsics.h1, __VLS_intrinsics.h1)({});
 __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({});
+if (__VLS_ctx.store.error) {
+    __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({
+        role: "alert",
+    });
+    (__VLS_ctx.store.error);
+}
 if (__VLS_ctx.store.connections.length) {
     __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
         ...{ class: "cluster-grid" },
@@ -148,7 +160,7 @@ if (__VLS_ctx.store.connections.length) {
                         throw 0;
                     return (__VLS_ctx.enterCluster(connection.id));
                     // @ts-ignore
-                    [store, store, enterCluster,];
+                    [store, store, store, store, enterCluster,];
                 } },
             ...{ onKeydown: (...[$event]) => {
                     if (!(__VLS_ctx.store.connections.length))
@@ -318,6 +330,7 @@ if (__VLS_ctx.pendingDeletion) {
     });
     (__VLS_ctx.pendingDeletion.name);
     __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({});
+    (__VLS_ctx.store.serverMode ? "将删除服务端共享配置，所有浏览器都会生效。" : "将删除本地连接配置。");
     __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
         ...{ class: "app-dialog-actions" },
     });
@@ -328,7 +341,7 @@ if (__VLS_ctx.pendingDeletion) {
                     throw 0;
                 return (__VLS_ctx.pendingDeletion = null);
                 // @ts-ignore
-                [pendingDeletion, pendingDeletion,];
+                [store, pendingDeletion, pendingDeletion,];
             } },
         type: "button",
         ...{ class: "app-dialog-cancel" },
