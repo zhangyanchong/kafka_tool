@@ -2,10 +2,22 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useConnectionStore } from "@/stores/connection";
+import { loadClusterMonitor, type HealthMonitorEntry } from "@/api/connections";
 import { currentTheme, renderTheme } from "@/theme";
 
 const store = useConnectionStore();
 const router = useRouter();
+const monitor = ref<Record<string, HealthMonitorEntry>>({});
+let healthTimer: ReturnType<typeof setInterval> | undefined;
+async function loadHealth() { try { monitor.value = (await loadClusterMonitor()).items; } catch { monitor.value = {}; } }
+function healthLabel(id: string) {
+ const entry = monitor.value[id]; if (!entry?.config.enabled) return '监控未开启';
+ const latest = entry.samples?.at(-1); if (!latest) return '等待首次检查';
+ if (Date.now() - Date.parse(latest.time) > 420000) return '监控数据已过期';
+ return `${latest.status} · ${latest.issues.length} 项提示 · ${new Date(latest.time).toLocaleTimeString()}`;
+}
+onMounted(() => { void loadHealth(); healthTimer = setInterval(() => { void loadHealth(); }, 15000); });
+onBeforeUnmount(() => clearInterval(healthTimer));
 const pendingDeletion = ref<{ id: string; name: string } | null>(null);
 
 onMounted(() => renderTheme("light"));
@@ -49,9 +61,12 @@ function formatTime(value: string) {
 <template>
   <main class="cluster-home">
     <header class="cluster-home-header">
+      <div class="cluster-home-brand-nav">
       <div class="brand">
         <span class="brand-mark"><i></i><i></i><i></i></span>
         <span>Kafka Tool</span>
+      </div>
+      <RouterLink class="cluster-health-nav" to="/health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4" /></svg><span>集群健康</span><span aria-hidden="true">→</span></RouterLink>
       </div>
       <div class="cluster-home-actions">
         <RouterLink class="tools-link-button" to="/tools">
@@ -112,6 +127,7 @@ function formatTime(value: string) {
           <div class="cluster-card-main">
             <h2>{{ connection.config.name || connection.config.brokers[0] || "Kafka 集群" }}</h2>
             <p>{{ connection.config.brokers.join(" · ") }}</p>
+            <p>{{ healthLabel(connection.id) }}</p>
           </div>
           <footer>
             <span>{{ connection.brokerCount || connection.config.brokers.length }} 个 Broker</span>
@@ -148,3 +164,7 @@ function formatTime(value: string) {
     </div>
   </main>
 </template>
+
+<style scoped>
+.cluster-home-brand-nav{display:flex;align-items:center;gap:32px}.cluster-health-nav{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid #f1a48e;background:#fff3ee;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;color:#bd4325;cursor:pointer;transition:background .15s,border-color .15s}.cluster-health-nav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.cluster-health-nav:hover{color:#a9361a;background:#ffe5da;border-color:#e66a46}.cluster-health-nav:focus-visible{outline:3px solid #f5b29b;outline-offset:3px}@media(max-width:600px){.cluster-home-brand-nav{gap:8px}.cluster-health-nav{padding:0 8px}}
+</style>

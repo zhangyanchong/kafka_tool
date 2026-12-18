@@ -175,3 +175,19 @@ export async function deleteServerConnection(id) {
         throw new Error(body.message);
     }
 }
+export async function loadClusterMonitor(id) {
+    const response = await fetchBackend('/api/v1/cluster-monitor' + (id ? '?id=' + encodeURIComponent(id) + '&latest=1' : ''));
+    if (response.status === 404)
+        throw new Error('后台集群监控需要使用支持服务端保存连接的 Web 服务');
+    const body = await readResponse(response);
+    if (!response.ok)
+        throw new Error(body.message || '监控记录读取失败');
+    return body;
+}
+export async function saveClusterMonitor(id, config) {
+    const response = await fetchBackend('/api/v1/cluster-monitor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, config }) });
+    const body = await readResponse(response);
+    if (!response.ok)
+        throw new Error(body.message || '监控设置保存失败');
+    return body;
+}

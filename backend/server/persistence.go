@@ -30,10 +30,11 @@ type savedConnection struct {
 }
 
 type connectionVault struct {
-	mu    sync.Mutex
-	path  string
-	aead  cipher.AEAD
-	items []savedConnection
+	onConnectionsChanged func()
+	mu                   sync.Mutex
+	path                 string
+	aead                 cipher.AEAD
+	items                []savedConnection
 }
 
 // NewPersistentHandler enables shared encrypted profiles for the web server.
@@ -98,7 +99,7 @@ func NewPersistentHandler(dir string) (http.Handler, error) {
 	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
-	return v.wrap(NewHandler()), nil
+	return v.wrap(newClusterMonitor(dir, v).wrap(NewHandler())), nil
 }
 
 func (v *connectionVault) persist(items []savedConnection) error {
@@ -214,6 +215,9 @@ func (v *connectionVault) wrap(next http.Handler) http.Handler {
 				return
 			}
 			v.items = items
+			if v.onConnectionsChanged != nil {
+				go v.onConnectionsChanged()
+			}
 			profileJSON(w, 200, publicConnection(c))
 			return
 		}
@@ -239,6 +243,9 @@ func (v *connectionVault) wrap(next http.Handler) http.Handler {
 				return
 			}
 			v.items = items
+			if v.onConnectionsChanged != nil {
+				go v.onConnectionsChanged()
+			}
 			profileJSON(w, 200, map[string]bool{"success": true})
 			return
 		}

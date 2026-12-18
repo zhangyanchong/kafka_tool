@@ -5,6 +5,7 @@ export default createRouter({
     history: createWebHashHistory(),
     routes: [
         { path: "/", name: "clusters", component: ClusterHomeView },
+        { path: "/health", name: "cluster-health", component: () => import("@/views/ClusterHealthView.vue") },
         { path: "/connect", name: "connect", component: ConnectView },
         {
             path: "/tools",
@@ -16,6 +17,7 @@ export default createRouter({
             component: () => import("@/views/DashboardView.vue"),
             redirect: "/dashboard/topics",
             children: [
+                { path: "health", redirect: "/health" },
                 {
                     path: "topics",
                     name: "topics",

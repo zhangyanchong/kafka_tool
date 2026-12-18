@@ -476,3 +476,20 @@ export async function deleteServerConnection(id: string) {
   const response = await fetchBackend(`/api/v1/connections/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!response.ok) { const body = await readResponse<{ message: string }>(response); throw new Error(body.message); }
 }
+
+export interface HealthMonitorConfig { enabled: boolean; groups: string[]; expectedBrokers: number; lagThreshold: number }
+export interface HealthMonitorSample { kafkaStatus?: string; kafkaIssues?: string[]; topicIssues?: { topic: string; problem: string }[]; time: string; status: string; durationMs: number; brokers: number; topics: number; issues: string[]; groups: { id: string; state: string; members: number; lag: number; committed: number; error?: string; issues?: string[]; growthStreak?: number; emptyStreak?: number }[] }
+export interface HealthMonitorEntry { config: HealthMonitorConfig; samples: HealthMonitorSample[] }
+export async function loadClusterMonitor(id?: string): Promise<{ items: Record<string, HealthMonitorEntry>; storageError: string }> {
+ const response = await fetchBackend('/api/v1/cluster-monitor' + (id ? '?id=' + encodeURIComponent(id) + '&latest=1' : ''));
+ if (response.status === 404) throw new Error('后台集群监控需要使用支持服务端保存连接的 Web 服务');
+ const body = await readResponse<{ items: Record<string, HealthMonitorEntry>; storageError: string; message?: string }>(response);
+ if (!response.ok) throw new Error(body.message || '监控记录读取失败');
+ return body;
+}
+export async function saveClusterMonitor(id: string, config: HealthMonitorConfig) {
+ const response = await fetchBackend('/api/v1/cluster-monitor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, config }) });
+ const body = await readResponse<HealthMonitorEntry & { message?: string }>(response);
+ if (!response.ok) throw new Error(body.message || '监控设置保存失败');
+ return body;
+}
