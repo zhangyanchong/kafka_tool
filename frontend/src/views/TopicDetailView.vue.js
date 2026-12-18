@@ -158,13 +158,13 @@ function activateStartTime() {
     if (!fromDate.value)
         fromDate.value = todayValue();
     if (!fromClock.value)
-        fromClock.value = "00:00";
+        fromClock.value = "00:00:00";
 }
 function activateEndTime() {
     if (!toDate.value)
         toDate.value = todayValue();
     if (!toClock.value)
-        toClock.value = "23:59";
+        toClock.value = "23:59:59";
 }
 function enableTimeRange() {
     timeRangeEnabled.value = true;
@@ -186,7 +186,9 @@ function toRFC3339(date, clock, fallbackClock) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         throw new Error(`日期格式必须是 YYYY-MM-DD，例如 2026-07-02：${date}`);
     }
-    const value = new Date(`${date}T${clock || fallbackClock}:00`);
+    const time = clock || fallbackClock;
+    const normalizedClock = /^\d{2}:\d{2}$/.test(time) ? `${time}:00` : time;
+    const value = new Date(`${date}T${normalizedClock}`);
     const [year, month, day] = date.split("-").map(Number);
     if (Number.isNaN(value.getTime()) ||
         value.getFullYear() !== year ||
@@ -469,8 +471,8 @@ async function search() {
     let normalizedFromTime = "";
     let normalizedToTime = "";
     try {
-        normalizedFromTime = toRFC3339(fromDate.value, fromClock.value, "00:00");
-        normalizedToTime = toRFC3339(toDate.value, toClock.value, "23:59");
+        normalizedFromTime = toRFC3339(fromDate.value, fromClock.value, "00:00:00");
+        normalizedToTime = toRFC3339(toDate.value, toClock.value, "23:59:59");
     }
     catch (reason) {
         loadError.value = reason instanceof Error ? reason.message : "日期或时间格式不正确";
@@ -1153,12 +1155,11 @@ if (__VLS_ctx.timeRangeEnabled) {
     /** @type {__VLS_StyleScopedClasses['date-entry']} */ ;
     __VLS_asFunctionalElement1(__VLS_intrinsics.input)({
         ...{ onFocus: (__VLS_ctx.activateStartTime) },
-        ...{ onChange: (__VLS_ctx.closeNativePicker) },
         ...{ class: "clock-entry" },
         type: "time",
         name: "message-search-from-clock",
-        step: "60",
-        'aria-label': "开始时分",
+        step: "1",
+        'aria-label': "开始时分秒",
     });
     (__VLS_ctx.fromClock);
     /** @type {__VLS_StyleScopedClasses['clock-entry']} */ ;
@@ -1195,12 +1196,11 @@ if (__VLS_ctx.timeRangeEnabled) {
     /** @type {__VLS_StyleScopedClasses['date-entry']} */ ;
     __VLS_asFunctionalElement1(__VLS_intrinsics.input)({
         ...{ onFocus: (__VLS_ctx.activateEndTime) },
-        ...{ onChange: (__VLS_ctx.closeNativePicker) },
         ...{ class: "clock-entry" },
         type: "time",
         name: "message-search-to-clock",
-        step: "60",
-        'aria-label': "结束时分",
+        step: "1",
+        'aria-label': "结束时分秒",
     });
     (__VLS_ctx.toClock);
     /** @type {__VLS_StyleScopedClasses['clock-entry']} */ ;
@@ -1221,7 +1221,7 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
     ...{ onClick: (...[$event]) => {
             return (__VLS_ctx.advancedSearchOpen = !__VLS_ctx.advancedSearchOpen);
             // @ts-ignore
-            [addSearchCondition, timeRangeEnabled, timeRangeEnabled, activateStartTime, activateStartTime, closeNativePicker, closeNativePicker, closeNativePicker, closeNativePicker, fromDate, fromClock, enableTimeRange, enableTimeRange, activateEndTime, activateEndTime, toDate, toClock, advancedSearchOpen, advancedSearchOpen,];
+            [addSearchCondition, timeRangeEnabled, timeRangeEnabled, activateStartTime, activateStartTime, closeNativePicker, closeNativePicker, fromDate, fromClock, enableTimeRange, enableTimeRange, activateEndTime, activateEndTime, toDate, toClock, advancedSearchOpen, advancedSearchOpen,];
         } },
     type: "button",
     ...{ class: "advanced-search-toggle" },
