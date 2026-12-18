@@ -39,26 +39,39 @@ sh scripts/build-web.sh all      # 全部平台
 
 ## Web 部署启动 / 停止
 
-下面以 Linux ARM64 为例，在程序所在目录执行。
-
-启动（后台运行）：
+把程序和对应脚本放在同一目录，在该目录执行。以下命令均为后台启动；已运行时会先停止旧服务再启动。
 
 ```bash
-chmod +x kafka-tool-web-linux-arm64
-nohup ./kafka-tool-web-linux-arm64 --port 1111 --data-dir ./data > /dev/null 2>&1 < /dev/null &
-echo $! > kafka-tool-web.pid
+sh restart-web-linux-arm64.sh 1111   # Linux ARM64
+sh restart-web-linux-amd64.sh 1111   # Linux x64
 ```
 
-打开 `http://服务器IP:1111`。
+按机器架构选一条即可，省略端口默认也是 `1111`。打开 `http://服务器IP:1111`。日志在程序旁的 `kafka-tool-web.log`，脚本需要系统有 `ss` 命令。
 
-停止（在同一目录执行）：
+停止：先查端口对应的进程，再用显示的 PID 停止。
 
 ```bash
-kill "$(cat kafka-tool-web.pid)"
+ss -lntp 'sport = :1111'
+# 假如输出 pid=12345，则执行：
+kill 12345
 ```
 
-重启：先停止，再执行启动命令。不要在已有服务运行时重复启动。
+数据默认保存在程序旁的 `data/`，备份迁移时带上整个目录（包括 `connections.enc`、`connections.key`、`monitor.json`）。启动成功后会打印数据目录。
 
-其他平台使用对应程序名；Windows 可在终端执行 `kafka-tool-web-windows-amd64.exe --port 1111 --data-dir ./data`，macOS 执行 `./kafka-tool-web-darwin-arm64 --port 1111 --data-dir ./data`，前台运行按 Ctrl+C 停止。
+如需自定义目录：
 
-迁移时带上对应平台程序和整个 `data` 文件夹。里面保存连接配置、密码密钥、监控设置及记录，请一起备份并妥善保管。
+```bash
+KAFKA_TOOL_DATA_DIR=/your/path/data sh restart-web-linux-arm64.sh 1111
+```
+
+旧版本的数据不会自动迁移；首次使用新脚本前，先停止旧服务，将原数据目录里的文件完整复制到程序旁的 `data/`，再启动。
+
+macOS / Windows 前台启动，按 Ctrl+C 停止：
+
+```bash
+./kafka-tool-web-darwin-arm64 --port 1111 --data-dir ./data
+```
+
+```powershell
+.\kafka-tool-web-windows-amd64.exe --port 1111 --data-dir ./data
+```

@@ -16,8 +16,10 @@ if [ "$TARGET_ARCH" = auto ]; then TARGET_ARCH=$HOST_ARCH; fi
 [ "$TARGET_ARCH" = "$HOST_ARCH" ] || { echo "架构不匹配：脚本为 $TARGET_ARCH，服务器为 $HOST_ARCH"; exit 1; }
 BIN=./kafka-tool-web-linux-$TARGET_ARCH
 LOG=./kafka-tool-web.log
+DATA_DIR=${KAFKA_TOOL_DATA_DIR:-"$(pwd)/data"}
 [ -f "$BIN" ] || { echo "请把脚本和 $BIN 放在同一目录"; exit 1; }
 command -v ss >/dev/null 2>&1 || { echo "缺少 ss 命令，请安装 iproute"; exit 1; }
+mkdir -p "$DATA_DIR"
 chmod +x "$BIN"
 listeners() { ss -H -lntp "sport = :$PORT"; }
 PIDS=$(listeners | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | sort -u)
@@ -34,7 +36,7 @@ for PID in $PIDS; do
   if kill -0 "$PID" 2>/dev/null; then kill -9 "$PID" 2>/dev/null || true; fi
 done
 if [ -n "$(listeners)" ]; then echo "端口 $PORT 尚未释放，请使用有权限的账号运行"; exit 1; fi
-nohup "$BIN" --port "$PORT" >> "$LOG" 2>&1 < /dev/null &
+nohup "$BIN" --port "$PORT" --data-dir "$DATA_DIR" >> "$LOG" 2>&1 < /dev/null &
 NEW_PID=$!
 N=0
 while [ "$N" -lt 10 ]; do
@@ -44,6 +46,7 @@ while [ "$N" -lt 10 ]; do
     echo "启动成功！端口 $PORT，PID $NEW_PID"
     echo "浏览器访问：http://服务器IP:$PORT"
     echo "日志：$(pwd)/kafka-tool-web.log"
+    echo "数据目录：$DATA_DIR"
     exit 0
   fi
   N=$((N+1))
