@@ -28,6 +28,8 @@ func New(handler *controller.Handler) http.Handler {
 	mux.HandleFunc("POST /api/v1/consumers/{groupID}/partitions", handler.ListConsumerPartitions)
 	mux.HandleFunc("POST /api/v1/consumers/{groupID}/delete", handler.DeleteConsumer)
 	mux.HandleFunc("POST /api/v1/metrics/snapshot", handler.MetricSnapshot)
+	mux.HandleFunc("POST /api/v1/metrics/consumer-lag", controller.NewLagHandler())
+	mux.HandleFunc("POST /api/v1/metrics/consumer-lag/groups", handler.ListLagGroups)
 	return withCORS(mux)
 }
 

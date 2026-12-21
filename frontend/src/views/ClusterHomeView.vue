@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useConnectionStore } from "@/stores/connection";
 import { loadClusterMonitor, type HealthMonitorEntry } from "@/api/connections";
+import { alertDialog } from "@/dialog";
 import { currentTheme, renderTheme } from "@/theme";
 
 const store = useConnectionStore();
@@ -10,11 +11,33 @@ const router = useRouter();
 const monitor = ref<Record<string, HealthMonitorEntry>>({});
 let healthTimer: ReturnType<typeof setInterval> | undefined;
 async function loadHealth() { try { monitor.value = (await loadClusterMonitor()).items; } catch { monitor.value = {}; } }
+function clusterHealth(id: string) {
+ const entry = monitor.value[id];
+ const latest = entry?.samples?.at(-1);
+ if (!entry?.config.enabled || !latest) return { label: '未知', tone: 'unknown', detail: '尚无有效检查结果' };
+ const timestamp = Date.parse(latest.time);
+ if (!Number.isFinite(timestamp) || Date.now() - timestamp > 420000) return { label: '未知', tone: 'unknown', detail: '检查结果已过期' };
+ const abnormal = latest.kafkaStatus === '异常' || ['异常', '需关注'].includes(latest.status) || latest.issues?.length || latest.kafkaIssues?.length || latest.topicIssues?.length || latest.groups?.some(g => g.error || g.issues?.length);
+ if (abnormal) {
+  const topicCount = new Set((latest.topicIssues || []).map(issue => issue.topic)).size;
+  if (topicCount) return { label: `Topic 异常 · ${topicCount}`, tone: 'unhealthy', detail: `点击查看 ${topicCount} 个异常 Topic 及具体原因` };
+  return { label: '异常', tone: 'unhealthy', detail: '点击查看异常情况及具体原因' };
+ }
+ if (latest.kafkaStatus === '正常' && latest.status === '正常') return { label: '正常', tone: 'healthy', detail: '检查通过，点击查看详情' };
+ return { label: '未知', tone: 'unknown', detail: '检查未完成或失败，暂时无法确认健康状态' };
+}
 function healthLabel(id: string) {
- const entry = monitor.value[id]; if (!entry?.config.enabled) return '监控未开启';
- const latest = entry.samples?.at(-1); if (!latest) return '等待首次检查';
- if (Date.now() - Date.parse(latest.time) > 420000) return '监控数据已过期';
- return `${latest.status} · ${latest.issues.length} 项提示 · ${new Date(latest.time).toLocaleTimeString()}`;
+ const latest = monitor.value[id]?.samples?.at(-1);
+ if (!latest) return '等待健康检查';
+ return `最近检查 ${new Date(latest.time).toLocaleTimeString()}`;
+}
+async function openHealth(id: string) {
+ const health = clusterHealth(id);
+ const latest = monitor.value[id]?.samples?.at(-1);
+ if (health.tone === 'unhealthy' && latest?.topicIssues?.length) { enterCluster(id, true); return; }
+ if (health.tone === 'healthy') { enterCluster(id); return; }
+ const reasons = health.tone === 'unknown' ? [health.detail] : latest?.kafkaIssues?.length ? latest.kafkaIssues : latest?.issues || [health.detail];
+ await alertDialog(health.tone === 'unknown' ? '当前状态未知' : '集群异常', reasons.join('\n'));
 }
 onMounted(() => { void loadHealth(); healthTimer = setInterval(() => { void loadHealth(); }, 15000); });
 onBeforeUnmount(() => clearInterval(healthTimer));
@@ -23,13 +46,14 @@ const pendingDeletion = ref<{ id: string; name: string } | null>(null);
 onMounted(() => renderTheme("light"));
 onBeforeUnmount(() => renderTheme(currentTheme.value));
 
-function enterCluster(id: string) {
+function enterCluster(id: string, abnormalOnly = false) {
+  const destination = abnormalOnly ? `/dashboard/topics?cluster=${encodeURIComponent(id)}&status=abnormal` : "/dashboard";
   if (!store.activate(id)) return;
   if (!store.serverMode && ((store.usesSasl && !store.form.password) || (store.form.sshEnabled && !store.form.sshPassword))) {
-    router.push({ path: "/connect", query: { id } });
+    router.push({ path: "/connect", query: { id, ...(abnormalOnly ? { returnTo: destination } : {}) } });
     return;
   }
-  router.push("/dashboard");
+  router.push(destination);
 }
 
 function editCluster(id: string) {
@@ -66,7 +90,7 @@ function formatTime(value: string) {
         <span class="brand-mark"><i></i><i></i><i></i></span>
         <span>Kafka Tool</span>
       </div>
-      <RouterLink class="cluster-health-nav" to="/health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4" /></svg><span>集群健康</span><span aria-hidden="true">→</span></RouterLink>
+      <RouterLink class="cluster-health-nav" to="/consumer-lag">消费组监控</RouterLink>
       </div>
       <div class="cluster-home-actions">
         <RouterLink class="tools-link-button" to="/tools">
@@ -104,11 +128,13 @@ function formatTime(value: string) {
           @keydown.space.self.prevent="enterCluster(connection.id)"
         >
           <div class="cluster-card-top">
-            <span class="cluster-icon">
+            <div class="cluster-card-identity">
+            <span class="cluster-icon" :class="clusterHealth(connection.id).tone" aria-hidden="true">
               <i></i><i></i><i></i>
             </span>
+            <button type="button" class="cluster-health-badge" :class="clusterHealth(connection.id).tone" :title="clusterHealth(connection.id).detail" :aria-label="`${connection.config.name || connection.config.brokers[0]}：${clusterHealth(connection.id).label}，查看检查详情`" @click.stop="openHealth(connection.id)"><i aria-hidden="true"></i>{{ clusterHealth(connection.id).label }}</button>
+            </div>
             <div class="cluster-card-controls">
-              <span class="cluster-status"><i></i> 已保存</span>
               <div class="cluster-card-actions">
                 <button
                   type="button"
@@ -166,5 +192,10 @@ function formatTime(value: string) {
 </template>
 
 <style scoped>
+.cluster-icon.healthy{background:#edf7ef}.cluster-icon.healthy i{background:#218652}.cluster-icon.unhealthy{background:#fff0e9}.cluster-icon.unhealthy i{background:#c04c2d}.cluster-icon.unknown{background:#f1f4f2}.cluster-icon.unknown i{background:#7c8b82}
+
+.cluster-card-identity{display:flex;align-items:center;gap:12px;min-width:0}.cluster-card-identity .cluster-icon{flex-shrink:0}.cluster-card-top{gap:12px}.cluster-card-controls{display:flex;align-items:center;flex-shrink:0;margin-left:auto}.cluster-card-top{flex-wrap:nowrap}.cluster-card-actions{align-items:center}.cluster-health-badge{max-width:170px}@media(max-width:420px){.cluster-card-identity{gap:8px}.cluster-health-badge{font-size:11px;padding:5px 7px}}
+.cluster-health-badge{display:inline-flex;align-items:center;justify-content:center;gap:7px;margin:0;padding:5px 9px;border:1px solid transparent;border-radius:16px;font-size:12px;font-weight:600;line-height:1.4;cursor:pointer;white-space:nowrap}.cluster-health-badge i{width:6px;height:6px;border-radius:50%;background:currentColor}.cluster-health-badge.healthy{color:#218652;background:#edf7ef;border-color:#d4e9da}.cluster-health-badge.unhealthy{color:#c04c2d;background:#fff0e9;border-color:#f5ccbd}.cluster-health-badge.unknown{color:#7c8b82;background:#f1f4f2;border-color:#e0e7e2}.cluster-health-badge:hover{filter:brightness(.97)}.cluster-health-badge:focus-visible{outline:2px solid #ed815e;outline-offset:3px}
+
 .cluster-home-brand-nav{display:flex;align-items:center;gap:32px}.cluster-health-nav{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid #f1a48e;background:#fff3ee;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;color:#bd4325;cursor:pointer;transition:background .15s,border-color .15s}.cluster-health-nav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.cluster-health-nav:hover{color:#a9361a;background:#ffe5da;border-color:#e66a46}.cluster-health-nav:focus-visible{outline:3px solid #f5b29b;outline-offset:3px}@media(max-width:600px){.cluster-home-brand-nav{gap:8px}.cluster-health-nav{padding:0 8px}}
 </style>

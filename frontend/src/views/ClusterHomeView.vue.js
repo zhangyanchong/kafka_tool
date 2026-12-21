@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useConnectionStore } from "@/stores/connection";
 import { loadClusterMonitor } from "@/api/connections";
+import { alertDialog } from "@/dialog";
 import { currentTheme, renderTheme } from "@/theme";
 const store = useConnectionStore();
 const router = useRouter();
@@ -13,30 +14,59 @@ async function loadHealth() { try {
 catch {
     monitor.value = {};
 } }
-function healthLabel(id) {
+function clusterHealth(id) {
     const entry = monitor.value[id];
-    if (!entry?.config.enabled)
-        return '监控未开启';
-    const latest = entry.samples?.at(-1);
+    const latest = entry?.samples?.at(-1);
+    if (!entry?.config.enabled || !latest)
+        return { label: '未知', tone: 'unknown', detail: '尚无有效检查结果' };
+    const timestamp = Date.parse(latest.time);
+    if (!Number.isFinite(timestamp) || Date.now() - timestamp > 420000)
+        return { label: '未知', tone: 'unknown', detail: '检查结果已过期' };
+    const abnormal = latest.kafkaStatus === '异常' || ['异常', '需关注'].includes(latest.status) || latest.issues?.length || latest.kafkaIssues?.length || latest.topicIssues?.length || latest.groups?.some(g => g.error || g.issues?.length);
+    if (abnormal) {
+        const topicCount = new Set((latest.topicIssues || []).map(issue => issue.topic)).size;
+        if (topicCount)
+            return { label: `Topic 异常 · ${topicCount}`, tone: 'unhealthy', detail: `点击查看 ${topicCount} 个异常 Topic 及具体原因` };
+        return { label: '异常', tone: 'unhealthy', detail: '点击查看异常情况及具体原因' };
+    }
+    if (latest.kafkaStatus === '正常' && latest.status === '正常')
+        return { label: '正常', tone: 'healthy', detail: '检查通过，点击查看详情' };
+    return { label: '未知', tone: 'unknown', detail: '检查未完成或失败，暂时无法确认健康状态' };
+}
+function healthLabel(id) {
+    const latest = monitor.value[id]?.samples?.at(-1);
     if (!latest)
-        return '等待首次检查';
-    if (Date.now() - Date.parse(latest.time) > 420000)
-        return '监控数据已过期';
-    return `${latest.status} · ${latest.issues.length} 项提示 · ${new Date(latest.time).toLocaleTimeString()}`;
+        return '等待健康检查';
+    return `最近检查 ${new Date(latest.time).toLocaleTimeString()}`;
+}
+async function openHealth(id) {
+    const health = clusterHealth(id);
+    const latest = monitor.value[id]?.samples?.at(-1);
+    if (health.tone === 'unhealthy' && latest?.topicIssues?.length) {
+        enterCluster(id, true);
+        return;
+    }
+    if (health.tone === 'healthy') {
+        enterCluster(id);
+        return;
+    }
+    const reasons = health.tone === 'unknown' ? [health.detail] : latest?.kafkaIssues?.length ? latest.kafkaIssues : latest?.issues || [health.detail];
+    await alertDialog(health.tone === 'unknown' ? '当前状态未知' : '集群异常', reasons.join('\n'));
 }
 onMounted(() => { void loadHealth(); healthTimer = setInterval(() => { void loadHealth(); }, 15000); });
 onBeforeUnmount(() => clearInterval(healthTimer));
 const pendingDeletion = ref(null);
 onMounted(() => renderTheme("light"));
 onBeforeUnmount(() => renderTheme(currentTheme.value));
-function enterCluster(id) {
+function enterCluster(id, abnormalOnly = false) {
+    const destination = abnormalOnly ? `/dashboard/topics?cluster=${encodeURIComponent(id)}&status=abnormal` : "/dashboard";
     if (!store.activate(id))
         return;
     if (!store.serverMode && ((store.usesSasl && !store.form.password) || (store.form.sshEnabled && !store.form.sshPassword))) {
-        router.push({ path: "/connect", query: { id } });
+        router.push({ path: "/connect", query: { id, ...(abnormalOnly ? { returnTo: destination } : {}) } });
         return;
     }
-    router.push("/dashboard");
+    router.push(destination);
 }
 function editCluster(id) {
     router.push({ path: "/connect", query: { id, mode: "edit" } });
@@ -73,6 +103,29 @@ const __VLS_ctx = {
 let __VLS_components;
 let __VLS_intrinsics;
 let __VLS_directives;
+/** @type {__VLS_StyleScopedClasses['cluster-icon']} */ ;
+/** @type {__VLS_StyleScopedClasses['healthy']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-icon']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-icon']} */ ;
+/** @type {__VLS_StyleScopedClasses['unhealthy']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-icon']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-icon']} */ ;
+/** @type {__VLS_StyleScopedClasses['unknown']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-card-identity']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-icon']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-card-top']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-card-identity']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-health-badge']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-health-badge']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-health-badge']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-health-badge']} */ ;
+/** @type {__VLS_StyleScopedClasses['healthy']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-health-badge']} */ ;
+/** @type {__VLS_StyleScopedClasses['unhealthy']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-health-badge']} */ ;
+/** @type {__VLS_StyleScopedClasses['unknown']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-health-badge']} */ ;
+/** @type {__VLS_StyleScopedClasses['cluster-health-badge']} */ ;
 /** @type {__VLS_StyleScopedClasses['cluster-health-nav']} */ ;
 /** @type {__VLS_StyleScopedClasses['cluster-health-nav']} */ ;
 /** @type {__VLS_StyleScopedClasses['cluster-health-nav']} */ ;
@@ -108,25 +161,14 @@ RouterLink;
 // @ts-ignore
 const __VLS_1 = __VLS_asFunctionalComponent1(__VLS_0, new __VLS_0({
     ...{ class: "cluster-health-nav" },
-    to: "/health",
+    to: "/consumer-lag",
 }));
 const __VLS_2 = __VLS_1({
     ...{ class: "cluster-health-nav" },
-    to: "/health",
+    to: "/consumer-lag",
 }, ...__VLS_functionalComponentArgsRest(__VLS_1));
 /** @type {__VLS_StyleScopedClasses['cluster-health-nav']} */ ;
 const { default: __VLS_5 } = __VLS_3.slots;
-__VLS_asFunctionalElement1(__VLS_intrinsics.svg, __VLS_intrinsics.svg)({
-    viewBox: "0 0 24 24",
-    'aria-hidden': "true",
-});
-__VLS_asFunctionalElement1(__VLS_intrinsics.path)({
-    d: "M3 12h4l3-7 4 14 3-7h4",
-});
-__VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
-__VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({
-    'aria-hidden': "true",
-});
 var __VLS_3;
 __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
     ...{ class: "cluster-home-actions" },
@@ -243,22 +285,42 @@ if (__VLS_ctx.store.connections.length) {
             ...{ class: "cluster-card-top" },
         });
         /** @type {__VLS_StyleScopedClasses['cluster-card-top']} */ ;
+        __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
+            ...{ class: "cluster-card-identity" },
+        });
+        /** @type {__VLS_StyleScopedClasses['cluster-card-identity']} */ ;
         __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({
             ...{ class: "cluster-icon" },
+            ...{ class: (__VLS_ctx.clusterHealth(connection.id).tone) },
+            'aria-hidden': "true",
         });
         /** @type {__VLS_StyleScopedClasses['cluster-icon']} */ ;
         __VLS_asFunctionalElement1(__VLS_intrinsics.i, __VLS_intrinsics.i)({});
         __VLS_asFunctionalElement1(__VLS_intrinsics.i, __VLS_intrinsics.i)({});
         __VLS_asFunctionalElement1(__VLS_intrinsics.i, __VLS_intrinsics.i)({});
+        __VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
+            ...{ onClick: (...[$event]) => {
+                    if (!(__VLS_ctx.store.connections.length))
+                        throw 0;
+                    return (__VLS_ctx.openHealth(connection.id));
+                    // @ts-ignore
+                    [clusterHealth, openHealth,];
+                } },
+            type: "button",
+            ...{ class: "cluster-health-badge" },
+            ...{ class: (__VLS_ctx.clusterHealth(connection.id).tone) },
+            title: (__VLS_ctx.clusterHealth(connection.id).detail),
+            'aria-label': (`${connection.config.name || connection.config.brokers[0]}：${__VLS_ctx.clusterHealth(connection.id).label}，查看检查详情`),
+        });
+        /** @type {__VLS_StyleScopedClasses['cluster-health-badge']} */ ;
+        __VLS_asFunctionalElement1(__VLS_intrinsics.i, __VLS_intrinsics.i)({
+            'aria-hidden': "true",
+        });
+        (__VLS_ctx.clusterHealth(connection.id).label);
         __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
             ...{ class: "cluster-card-controls" },
         });
         /** @type {__VLS_StyleScopedClasses['cluster-card-controls']} */ ;
-        __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({
-            ...{ class: "cluster-status" },
-        });
-        /** @type {__VLS_StyleScopedClasses['cluster-status']} */ ;
-        __VLS_asFunctionalElement1(__VLS_intrinsics.i, __VLS_intrinsics.i)({});
         __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
             ...{ class: "cluster-card-actions" },
         });
@@ -269,7 +331,7 @@ if (__VLS_ctx.store.connections.length) {
                         throw 0;
                     return (__VLS_ctx.editCluster(connection.id));
                     // @ts-ignore
-                    [editCluster,];
+                    [clusterHealth, clusterHealth, clusterHealth, clusterHealth, editCluster,];
                 } },
             type: "button",
             'aria-label': (`修改 ${connection.config.name || connection.config.brokers[0] || 'Kafka 集群'}`),

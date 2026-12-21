@@ -493,3 +493,24 @@ export async function saveClusterMonitor(id: string, config: HealthMonitorConfig
  if (!response.ok) throw new Error(body.message || '监控设置保存失败');
  return body;
 }
+
+export interface GroupLagSnapshot { timestamp: string; items: { groupId: string; lag: number | null; partitions: number; error?: string }[] }
+export function fetchGroupLag(payload: ConnectionPayload, groups: string[], signal?: AbortSignal) {
+ return postKafka<GroupLagSnapshot>("/api/v1/metrics/consumer-lag", { ...payload, groups }, signal);
+}
+
+export function listLagGroups(payload: ConnectionPayload, signal?: AbortSignal) {
+ return postKafka<{ items: string[] }>("/api/v1/metrics/consumer-lag/groups", payload, signal);
+}
+
+export interface BackgroundLagPlan { version?: number; enabled: boolean; interval: number; panels: import('@/utils/lagMonitor').LagPanel[]; revision: number }
+export interface BackgroundLagHistory { panelHistory?: Record<string, Record<string, import('@/utils/lagMonitor').LagPoint[]>>; panelSteps?: Record<string, number>; config: BackgroundLagPlan; history: Record<string, import('@/utils/lagMonitor').LagPoint[]>; storageError: string; sampling: boolean; now: number; stepSeconds: number }
+export async function loadBackgroundLag(minutes: number, signal?: AbortSignal, ranges?: Record<string, number>) {
+ const response = await fetchBackend(`/api/v1/lag-monitor?minutes=${minutes}${ranges ? '&panels=1&ranges=' + encodeURIComponent(JSON.stringify(ranges)) : ''}`, { signal });
+ const body = await readResponse<BackgroundLagHistory & { message?: string }>(response);
+ if (!response.ok) throw new Error(body.message || '后台积压历史读取失败，请使用最新服务端版本');
+ return body;
+}
+export function saveBackgroundLag(plan: BackgroundLagPlan) {
+ return postKafka<{ config: BackgroundLagPlan }>("/api/v1/lag-monitor", plan);
+}

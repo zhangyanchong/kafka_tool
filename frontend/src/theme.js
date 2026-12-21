@@ -1,9 +1,10 @@
 import { ref } from "vue";
 const STORAGE_KEY = "kafka-tool.theme";
-const supportedThemes = ["dark", "light", "forest"];
+const supportedThemes = ["blue", "light", "sand"];
 function loadTheme() {
     try {
-        const saved = localStorage.getItem(STORAGE_KEY);
+        const stored = localStorage.getItem(STORAGE_KEY);
+        const saved = (stored === "dark" ? "blue" : stored === "forest" ? "sand" : stored);
         return saved && supportedThemes.includes(saved) ? saved : "light";
     }
     catch {
@@ -13,7 +14,7 @@ function loadTheme() {
 export const currentTheme = ref(loadTheme());
 export function renderTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme === "light" ? "light" : "dark";
+    document.documentElement.style.colorScheme = "light";
 }
 export function applyTheme(theme) {
     currentTheme.value = theme;

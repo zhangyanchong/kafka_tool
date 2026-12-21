@@ -45,7 +45,9 @@ async function submit() {
     .map((item) => item.trim())
     .filter(Boolean);
   if (await store.test()) {
-    window.setTimeout(() => router.push(editing.value ? "/" : "/dashboard"), 900);
+    const requested = typeof route.query.returnTo === 'string' ? route.query.returnTo : '';
+    const destination = /^\/dashboard\/topics(?:[/?]|$)/.test(requested) ? requested : '/dashboard';
+    window.setTimeout(() => router.push(editing.value ? "/" : destination), 900);
   }
 }
 </script>

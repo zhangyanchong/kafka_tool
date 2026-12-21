@@ -1,10 +1,12 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 import ConnectView from "@/views/ConnectView.vue";
+import { useConnectionStore } from "@/stores/connection";
 import ClusterHomeView from "@/views/ClusterHomeView.vue";
-export default createRouter({
+const router = createRouter({
     history: createWebHashHistory(),
     routes: [
         { path: "/", name: "clusters", component: ClusterHomeView },
+        { path: "/consumer-lag", name: "consumer-lag", component: () => import("@/views/ConsumerLagView.vue") },
         { path: "/health", name: "cluster-health", component: () => import("@/views/ClusterHealthView.vue") },
         { path: "/connect", name: "connect", component: ConnectView },
         {
@@ -59,3 +61,13 @@ export default createRouter({
         },
     ],
 });
+router.beforeEach(to => {
+    if (!['topics', 'topic-detail'].includes(String(to.name)) || typeof to.query.cluster !== 'string')
+        return;
+    const store = useConnectionStore();
+    if (store.activeId !== to.query.cluster && !store.activate(to.query.cluster))
+        return '/';
+    if (!store.serverMode && ((store.usesSasl && !store.form.password) || (store.form.sshEnabled && !store.form.sshPassword)))
+        return { path: '/connect', query: { id: to.query.cluster, returnTo: to.fullPath } };
+});
+export default router;

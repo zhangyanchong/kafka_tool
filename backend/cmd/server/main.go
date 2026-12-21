@@ -27,6 +27,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("初始化集群配置存储失败: %v", err)
 	}
+	if closer, ok := handler.(interface{ Close() error }); ok {
+		defer closer.Close()
+	}
 	log.Printf("集群配置在服务端加密保存，数据目录: %s", dataDir)
 	httpServer := &http.Server{
 		Addr:              env("KAFKA_TOOL_ADDR", "127.0.0.1:18080"),

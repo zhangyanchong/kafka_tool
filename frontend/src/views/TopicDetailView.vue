@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
 	deleteConsumer,
@@ -81,7 +81,13 @@ const copied = ref("");
 const topicHealth = ref<TopicHealth | null>(null);
 const healthLoading = ref(false);
 const healthError = ref("");
-const healthCollapsed = ref(true);
+const healthCollapsed = ref(route.query.focus !== 'health');
+const healthSection = ref<HTMLElement | null>(null);
+async function focusHealth() {
+ if (route.query.focus !== 'health') return;
+ healthCollapsed.value = false; showAllPartitions.value = false; healthPage.value = 1;
+ await nextTick(); healthSection.value?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
 const showAllPartitions = ref(false);
 const healthPage = ref(1);
 const healthPageSize = 10;
@@ -669,10 +675,10 @@ onMounted(() => {
   toDate.value = "";
   toClock.value = "";
   timeRangeEnabled.value = false;
-  loadTopicHealth();
-  loadMessageEstimate();
-  search();
+  if (route.query.focus === 'health') { void loadTopicHealth().then(focusHealth); }
+  else { loadTopicHealth(); loadMessageEstimate(); search(); }
 });
+onActivated(() => { if (route.query.focus === 'health') void focusHealth(); });
 
 onUnmounted(() => { stopImport.value = true; cancelSearch(); });
 watch(topic, () => { stopImport.value = true; });
@@ -680,7 +686,7 @@ watch(topic, () => { stopImport.value = true; });
 
 <template>
   <section class="list-page">
-    <RouterLink class="back-link" to="/dashboard/topics">← 返回 Topic 列表</RouterLink>
+    <RouterLink class="back-link" :to="route.query.from === 'abnormal' ? { path: '/dashboard/topics', query: { cluster: connection.activeId, status: 'abnormal' } } : '/dashboard/topics'">← 返回 Topic 列表</RouterLink>
     <div class="page-heading detail-heading">
       <div>
         <span class="section-kicker">MESSAGE EXPLORER</span>
@@ -750,7 +756,7 @@ watch(topic, () => { stopImport.value = true; });
       <article :class="{ warning: (topicHealth?.noLeaderPartitions || 0) > 0 }"><span>无 Leader</span><strong>{{ healthMetric(topicHealth?.noLeaderPartitions) }}</strong><small>Leader 当前不可用</small></article>
     </div>
 
-    <div class="data-card topic-health-card" :class="{ problem: (topicHealth?.problemPartitions || 0) > 0 }">
+    <div ref="healthSection" style="scroll-margin-top:20px" class="data-card topic-health-card" :class="{ problem: (topicHealth?.problemPartitions || 0) > 0 }">
       <div class="table-toolbar topic-health-toolbar">
         <div>
           <strong>分区健康状态</strong>

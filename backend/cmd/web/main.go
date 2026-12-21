@@ -84,6 +84,9 @@ func run(c config) error {
 	if err != nil {
 		return fmt.Errorf("初始化集群配置存储失败: %w", err)
 	}
+	if closer, ok := api.(interface{ Close() error }); ok {
+		defer closer.Close()
+	}
 	address := net.JoinHostPort(c.host, strconv.Itoa(c.port))
 	listener, err := net.Listen("tcp", address)
 	if err != nil {

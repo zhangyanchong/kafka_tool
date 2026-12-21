@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { deleteConsumer, deleteTopic, fetchTopicDeletionPlan, fetchTopicHealth, fetchTopicMessageEstimate, fetchTopicMessageSearchStatus, readTopicMessage, produceTopicMessage, recreateTopic, startTopicMessageSearch, cancelTopicMessageSearch, } from "@/api/connections";
 import { useConnectionStore } from "@/stores/connection";
@@ -44,7 +44,17 @@ const copied = ref("");
 const topicHealth = ref(null);
 const healthLoading = ref(false);
 const healthError = ref("");
-const healthCollapsed = ref(true);
+const healthCollapsed = ref(route.query.focus !== 'health');
+const healthSection = ref(null);
+async function focusHealth() {
+    if (route.query.focus !== 'health')
+        return;
+    healthCollapsed.value = false;
+    showAllPartitions.value = false;
+    healthPage.value = 1;
+    await nextTick();
+    healthSection.value?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
 const showAllPartitions = ref(false);
 const healthPage = ref(1);
 const healthPageSize = 10;
@@ -642,10 +652,17 @@ onMounted(() => {
     toDate.value = "";
     toClock.value = "";
     timeRangeEnabled.value = false;
-    loadTopicHealth();
-    loadMessageEstimate();
-    search();
+    if (route.query.focus === 'health') {
+        void loadTopicHealth().then(focusHealth);
+    }
+    else {
+        loadTopicHealth();
+        loadMessageEstimate();
+        search();
+    }
 });
+onActivated(() => { if (route.query.focus === 'health')
+    void focusHealth(); });
 onUnmounted(() => { stopImport.value = true; cancelSearch(); });
 watch(topic, () => { stopImport.value = true; });
 const __VLS_ctx = {
@@ -674,14 +691,16 @@ RouterLink;
 // @ts-ignore
 const __VLS_1 = __VLS_asFunctionalComponent1(__VLS_0, new __VLS_0({
     ...{ class: "back-link" },
-    to: "/dashboard/topics",
+    to: (__VLS_ctx.route.query.from === 'abnormal' ? { path: '/dashboard/topics', query: { cluster: __VLS_ctx.connection.activeId, status: 'abnormal' } } : '/dashboard/topics'),
 }));
 const __VLS_2 = __VLS_1({
     ...{ class: "back-link" },
-    to: "/dashboard/topics",
+    to: (__VLS_ctx.route.query.from === 'abnormal' ? { path: '/dashboard/topics', query: { cluster: __VLS_ctx.connection.activeId, status: 'abnormal' } } : '/dashboard/topics'),
 }, ...__VLS_functionalComponentArgsRest(__VLS_1));
 /** @type {__VLS_StyleScopedClasses['back-link']} */ ;
 const { default: __VLS_5 } = __VLS_3.slots;
+// @ts-ignore
+[route, connection,];
 var __VLS_3;
 __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
     ...{ class: "page-heading detail-heading" },
@@ -911,6 +930,8 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.strong, __VLS_intrinsics.strong)({})
 (__VLS_ctx.healthMetric(__VLS_ctx.topicHealth?.noLeaderPartitions));
 __VLS_asFunctionalElement1(__VLS_intrinsics.small, __VLS_intrinsics.small)({});
 __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
+    ref: "healthSection",
+    ...{ style: {} },
     ...{ class: "data-card topic-health-card" },
     ...{ class: ({ problem: (__VLS_ctx.topicHealth?.problemPartitions || 0) > 0 }) },
 });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import AppPagination from "@/components/AppPagination.vue";
 import { createTopic, deleteConsumer, deleteTopic, fetchTopicDeletionPlan, listTopics, recreateTopic } from "@/api/connections";
 import { useConnectionStore } from "@/stores/connection";
@@ -34,9 +34,12 @@ const newTopicReplicationFactor = ref<number>();
 const createError = ref("");
 const connection = useConnectionStore();
 const router = useRouter();
+const route = useRoute();
+const onlyAbnormal = ref(route.query.status === 'abnormal');
+const abnormalCount = computed(() => topics.value.filter(topic => !topic.healthy).length);
 const filteredTopics = computed(() =>
   topics.value.filter((topic) =>
-    topic.name.toLowerCase().includes(keyword.value.toLowerCase()),
+    topic.name.toLowerCase().includes(keyword.value.toLowerCase()) && (!onlyAbnormal.value || !topic.healthy),
   ),
 );
 const paginatedTopics = computed(() => {
@@ -47,7 +50,7 @@ const internalTopicCount = computed(() =>
   topics.value.filter((topic) => topic.internal).length,
 );
 
-watch(keyword, () => { page.value = 1; });
+watch([keyword, onlyAbnormal], () => { page.value = 1; });
 watch(() => filteredTopics.value.length, (total) => {
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
   if (page.value > lastPage) page.value = lastPage;
@@ -68,9 +71,13 @@ async function loadTopics() {
 }
 
 onMounted(loadTopics);
+onActivated(() => {
+ if (route.query.status === 'abnormal') onlyAbnormal.value = true;
+ if (!loading.value) void loadTopics();
+});
 
-function openTopic(topic: string) {
-  router.push({ name: "topic-detail", params: { topic } });
+function openTopic(topic: string, showProblems = false) {
+  router.push({ name: "topic-detail", params: { topic }, query: showProblems ? { cluster: connection.activeId, focus: 'health', ...(onlyAbnormal.value ? { from: 'abnormal' } : {}) } : {} });
 }
 
 async function removeTopic(topic: string) {
@@ -223,6 +230,7 @@ async function createNewTopic() {
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
           <input v-model="keyword" placeholder="搜索 Topic 名称" />
         </div>
+        <div class="topic-health-filters" role="group" aria-label="Topic 健康筛选"><button type="button" :class="{ active: !onlyAbnormal }" :aria-pressed="!onlyAbnormal" @click="onlyAbnormal = false">全部 {{ topics.length }}</button><button type="button" :class="{ active: onlyAbnormal }" :aria-pressed="onlyAbnormal" @click="onlyAbnormal = true">仅异常 {{ abnormalCount }}</button></div>
         <span>{{ filteredTopics.length }} 个 Topic</span>
       </div>
       <p class="topic-danger-hint">提示：<b>清空并重建</b>会删除全部消息并重建 Topic；<b>删除</b>会永久删除 Topic。两项操作都会影响只消费该 Topic 的消费组。</p>
@@ -245,9 +253,8 @@ async function createNewTopic() {
             </td>
             <td>{{ topic.internal ? "内部" : "业务" }}</td>
             <td>
-              <span :class="['row-status', { error: !topic.healthy }]">
-                {{ topic.healthy ? "正常" : `异常${topic.problemPartitions ? `（${topic.problemPartitions} 个分区）` : ""}` }}
-              </span>
+              <button v-if="!topic.healthy" type="button" class="row-status error topic-problem-link" :aria-label="`查看 ${topic.name} 的异常分区和原因`" @click.stop="openTopic(topic.name, true)">异常{{ topic.problemPartitions ? `（${topic.problemPartitions} 个分区）` : '' }} ↗</button>
+              <span v-else class="row-status">正常</span>
             </td>
             <td class="topic-actions-cell">
               <button
@@ -279,7 +286,7 @@ async function createNewTopic() {
         <div class="empty-icon">
           <svg viewBox="0 0 24 24"><path d="M5 7h14v10H5zM8 4h8M8 20h8" /><path d="M9 11h6M9 14h4" /></svg>
         </div>
-        <strong>{{ loading ? "正在读取 Topic" : loadError ? "Topic 读取失败" : "没有找到 Topic" }}</strong>
+        <strong>{{ loading ? "正在读取 Topic" : loadError ? "Topic 读取失败" : onlyAbnormal ? "暂无异常 Topic" : "没有找到 Topic" }}</strong>
         <p>{{ loadError || (loading ? "正在从 Kafka 集群获取完整列表…" : "当前集群没有可显示的 Topic。") }}</p>
       </div>
       <AppPagination
@@ -301,3 +308,7 @@ async function createNewTopic() {
     </div>
   </section>
 </template>
+
+<style scoped>
+.topic-health-filters{display:flex;align-items:center;gap:5px;margin-left:auto}.topic-health-filters button{border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-muted,#718078);padding:7px 10px;font-size:12px;cursor:pointer;white-space:nowrap}.topic-health-filters button.active{color:#c55130;background:#fff0e9;border-color:#f3cbbd}.topic-problem-link{border:0;font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}.topic-problem-link:hover{text-decoration:underline;text-underline-offset:3px}.topic-problem-link:focus-visible,.topic-health-filters button:focus-visible{outline:2px solid #e9805c;outline-offset:3px}@media(max-width:650px){.table-toolbar{flex-wrap:wrap}.topic-health-filters{margin-left:0}}
+</style>

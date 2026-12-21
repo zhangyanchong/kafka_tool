@@ -191,3 +191,19 @@ export async function saveClusterMonitor(id, config) {
         throw new Error(body.message || '监控设置保存失败');
     return body;
 }
+export function fetchGroupLag(payload, groups, signal) {
+    return postKafka("/api/v1/metrics/consumer-lag", { ...payload, groups }, signal);
+}
+export function listLagGroups(payload, signal) {
+    return postKafka("/api/v1/metrics/consumer-lag/groups", payload, signal);
+}
+export async function loadBackgroundLag(minutes, signal, ranges) {
+    const response = await fetchBackend(`/api/v1/lag-monitor?minutes=${minutes}${ranges ? '&panels=1&ranges=' + encodeURIComponent(JSON.stringify(ranges)) : ''}`, { signal });
+    const body = await readResponse(response);
+    if (!response.ok)
+        throw new Error(body.message || '后台积压历史读取失败，请使用最新服务端版本');
+    return body;
+}
+export function saveBackgroundLag(plan) {
+    return postKafka("/api/v1/lag-monitor", plan);
+}

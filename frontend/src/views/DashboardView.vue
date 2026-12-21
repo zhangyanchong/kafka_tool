@@ -18,9 +18,9 @@ const toolsToggleTarget = computed(() => isToolsPage.value
   ? kafkaReturnPath.value
   : { path: "/dashboard/tools", query: { from: route.fullPath } });
 const themeOptions: Array<{ value: AppTheme; label: string; color: string }> = [
-  { value: "dark", label: "深色", color: "#151920" },
+  { value: "blue", label: "雾蓝", color: "#8faed0" },
   { value: "light", label: "浅色", color: "#f4f7f5" },
-  { value: "forest", label: "墨绿", color: "#123522" },
+  { value: "sand", label: "暖米", color: "#d1bea0" },
 ];
 </script>
 

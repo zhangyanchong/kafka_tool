@@ -1,5 +1,5 @@
-import { computed, onMounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import AppPagination from "@/components/AppPagination.vue";
 import { createTopic, deleteConsumer, deleteTopic, fetchTopicDeletionPlan, listTopics, recreateTopic } from "@/api/connections";
 import { useConnectionStore } from "@/stores/connection";
@@ -23,13 +23,16 @@ const newTopicReplicationFactor = ref();
 const createError = ref("");
 const connection = useConnectionStore();
 const router = useRouter();
-const filteredTopics = computed(() => topics.value.filter((topic) => topic.name.toLowerCase().includes(keyword.value.toLowerCase())));
+const route = useRoute();
+const onlyAbnormal = ref(route.query.status === 'abnormal');
+const abnormalCount = computed(() => topics.value.filter(topic => !topic.healthy).length);
+const filteredTopics = computed(() => topics.value.filter((topic) => topic.name.toLowerCase().includes(keyword.value.toLowerCase()) && (!onlyAbnormal.value || !topic.healthy)));
 const paginatedTopics = computed(() => {
     const start = (page.value - 1) * pageSize;
     return filteredTopics.value.slice(start, start + pageSize);
 });
 const internalTopicCount = computed(() => topics.value.filter((topic) => topic.internal).length);
-watch(keyword, () => { page.value = 1; });
+watch([keyword, onlyAbnormal], () => { page.value = 1; });
 watch(() => filteredTopics.value.length, (total) => {
     const lastPage = Math.max(1, Math.ceil(total / pageSize));
     if (page.value > lastPage)
@@ -51,8 +54,14 @@ async function loadTopics() {
     }
 }
 onMounted(loadTopics);
-function openTopic(topic) {
-    router.push({ name: "topic-detail", params: { topic } });
+onActivated(() => {
+    if (route.query.status === 'abnormal')
+        onlyAbnormal.value = true;
+    if (!loading.value)
+        void loadTopics();
+});
+function openTopic(topic, showProblems = false) {
+    router.push({ name: "topic-detail", params: { topic }, query: showProblems ? { cluster: connection.activeId, focus: 'health', ...(onlyAbnormal.value ? { from: 'abnormal' } : {}) } : {} });
 }
 async function removeTopic(topic) {
     if (deletingTopic.value)
@@ -171,6 +180,12 @@ const __VLS_ctx = {
 let __VLS_components;
 let __VLS_intrinsics;
 let __VLS_directives;
+/** @type {__VLS_StyleScopedClasses['topic-health-filters']} */ ;
+/** @type {__VLS_StyleScopedClasses['topic-health-filters']} */ ;
+/** @type {__VLS_StyleScopedClasses['topic-problem-link']} */ ;
+/** @type {__VLS_StyleScopedClasses['topic-problem-link']} */ ;
+/** @type {__VLS_StyleScopedClasses['topic-health-filters']} */ ;
+/** @type {__VLS_StyleScopedClasses['topic-health-filters']} */ ;
 __VLS_asFunctionalElement1(__VLS_intrinsics.section, __VLS_intrinsics.section)({
     ...{ class: "list-page" },
 });
@@ -337,6 +352,36 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.input)({
     placeholder: "搜索 Topic 名称",
 });
 (__VLS_ctx.keyword);
+__VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
+    ...{ class: "topic-health-filters" },
+    role: "group",
+    'aria-label': "Topic 健康筛选",
+});
+/** @type {__VLS_StyleScopedClasses['topic-health-filters']} */ ;
+__VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
+    ...{ onClick: (...[$event]) => {
+            return (__VLS_ctx.onlyAbnormal = false);
+            // @ts-ignore
+            [creatingTopic, creatingTopic, creatingTopic, newTopicName, newTopicPartitions, newTopicReplicationFactor, createError, createError, topics, totalPartitions, internalTopicCount, keyword, onlyAbnormal,];
+        } },
+    type: "button",
+    ...{ class: ({ active: !__VLS_ctx.onlyAbnormal }) },
+    'aria-pressed': (!__VLS_ctx.onlyAbnormal),
+});
+/** @type {__VLS_StyleScopedClasses['active']} */ ;
+(__VLS_ctx.topics.length);
+__VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
+    ...{ onClick: (...[$event]) => {
+            return (__VLS_ctx.onlyAbnormal = true);
+            // @ts-ignore
+            [topics, onlyAbnormal, onlyAbnormal, onlyAbnormal,];
+        } },
+    type: "button",
+    ...{ class: ({ active: __VLS_ctx.onlyAbnormal }) },
+    'aria-pressed': (__VLS_ctx.onlyAbnormal),
+});
+/** @type {__VLS_StyleScopedClasses['active']} */ ;
+(__VLS_ctx.abnormalCount);
 __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
 (__VLS_ctx.filteredTopics.length);
 __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({
@@ -366,7 +411,7 @@ if (__VLS_ctx.filteredTopics.length) {
                         throw 0;
                     return (__VLS_ctx.openTopic(topic.name));
                     // @ts-ignore
-                    [creatingTopic, creatingTopic, creatingTopic, newTopicName, newTopicPartitions, newTopicReplicationFactor, createError, createError, topics, totalPartitions, internalTopicCount, keyword, filteredTopics, filteredTopics, paginatedTopics, openTopic,];
+                    [onlyAbnormal, onlyAbnormal, abnormalCount, filteredTopics, filteredTopics, paginatedTopics, openTopic,];
                 } },
             ...{ onKeydown: (...[$event]) => {
                     if (!(__VLS_ctx.filteredTopics.length))
@@ -396,12 +441,32 @@ if (__VLS_ctx.filteredTopics.length) {
         __VLS_asFunctionalElement1(__VLS_intrinsics.td, __VLS_intrinsics.td)({});
         (topic.internal ? "内部" : "业务");
         __VLS_asFunctionalElement1(__VLS_intrinsics.td, __VLS_intrinsics.td)({});
-        __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({
-            ...{ class: (['row-status', { error: !topic.healthy }]) },
-        });
-        /** @type {__VLS_StyleScopedClasses['error']} */ ;
-        /** @type {__VLS_StyleScopedClasses['row-status']} */ ;
-        (topic.healthy ? "正常" : `异常${topic.problemPartitions ? `（${topic.problemPartitions} 个分区）` : ""}`);
+        if (!topic.healthy) {
+            __VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
+                ...{ onClick: (...[$event]) => {
+                        if (!(__VLS_ctx.filteredTopics.length))
+                            throw 0;
+                        if (!(!topic.healthy))
+                            throw 0;
+                        return (__VLS_ctx.openTopic(topic.name, true));
+                        // @ts-ignore
+                        [openTopic,];
+                    } },
+                type: "button",
+                ...{ class: "row-status error topic-problem-link" },
+                'aria-label': (`查看 ${topic.name} 的异常分区和原因`),
+            });
+            /** @type {__VLS_StyleScopedClasses['row-status']} */ ;
+            /** @type {__VLS_StyleScopedClasses['error']} */ ;
+            /** @type {__VLS_StyleScopedClasses['topic-problem-link']} */ ;
+            (topic.problemPartitions ? `（${topic.problemPartitions} 个分区）` : '');
+        }
+        else {
+            __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({
+                ...{ class: "row-status" },
+            });
+            /** @type {__VLS_StyleScopedClasses['row-status']} */ ;
+        }
         __VLS_asFunctionalElement1(__VLS_intrinsics.td, __VLS_intrinsics.td)({
             ...{ class: "topic-actions-cell" },
         });
@@ -461,7 +526,7 @@ else {
         d: "M9 11h6M9 14h4",
     });
     __VLS_asFunctionalElement1(__VLS_intrinsics.strong, __VLS_intrinsics.strong)({});
-    (__VLS_ctx.loading ? "正在读取 Topic" : __VLS_ctx.loadError ? "Topic 读取失败" : "没有找到 Topic");
+    (__VLS_ctx.loading ? "正在读取 Topic" : __VLS_ctx.loadError ? "Topic 读取失败" : __VLS_ctx.onlyAbnormal ? "暂无异常 Topic" : "没有找到 Topic");
     __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({});
     (__VLS_ctx.loadError || (__VLS_ctx.loading ? "正在从 Kafka 集群获取完整列表…" : "当前集群没有可显示的 Topic。"));
 }
@@ -484,7 +549,7 @@ if (__VLS_ctx.pendingTopicAction) {
                     throw 0;
                 return (__VLS_ctx.pendingTopicAction = null);
                 // @ts-ignore
-                [loading, loading, filteredTopics, loadError, loadError, page, pageSize, pendingTopicAction, pendingTopicAction,];
+                [loading, loading, onlyAbnormal, filteredTopics, loadError, loadError, page, pageSize, pendingTopicAction, pendingTopicAction,];
             } },
         ...{ class: "app-dialog-backdrop" },
         role: "presentation",
