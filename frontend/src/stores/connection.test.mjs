@@ -168,3 +168,27 @@ test("Mac preserves remaining legacy SSH credentials until each import succeeds"
   const remaining = JSON.parse(storage.getItem("kafka-tool.connections"));
   assert.deepEqual(remaining.map(item => [item.id, item.config.sshPassword]), [["cluster-b", "cluster-b"]]);
 });
+
+test("Mac auto-migrates old connections into the regular list", async (t) => {
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
+  t.after(() => {
+    if (previousLocation) Object.defineProperty(globalThis, "location", previousLocation);
+    else delete globalThis.location;
+  });
+  Object.defineProperty(globalThis, "location", { configurable: true, value: { protocol: "wails:" } });
+  storage.setItem("kafka-tool.connections", JSON.stringify(savedConnections));
+  storage.setItem("kafka-tool.active-connection", "cluster-a");
+  t.mock.method(globalThis, "fetch", async (path, init) => {
+    assert.equal(path, "/api/v1/connections");
+    if (!init?.method) return new Response('{"items":[]}');
+    const { legacyId, ...connection } = JSON.parse(init.body);
+    return new Response(JSON.stringify({ ...connection, id: "legacy-" + legacyId }));
+  });
+  setActivePinia(createPinia());
+  const store = useConnectionStore();
+  await store.initialize();
+  assert.deepEqual(store.connections.map(item => item.id), ["legacy-cluster-a", "legacy-cluster-b"]);
+  assert.equal(store.activeId, "legacy-cluster-a");
+  assert.deepEqual(store.legacyConnections, []);
+  assert.equal(storage.getItem("kafka-tool.connections"), "[]");
+});

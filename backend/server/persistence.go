@@ -5,6 +5,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -40,6 +41,15 @@ type connectionVault struct {
 // NewPersistentHandler enables shared encrypted profiles for the web server.
 // The data directory and key must be backed up together and kept private.
 func NewPersistentHandler(dir string) (http.Handler, error) {
+	return newPersistentHandler(dir, false)
+}
+
+// NewDesktopPersistentHandler also accepts imports from older desktop releases.
+func NewDesktopPersistentHandler(dir string) (http.Handler, error) {
+	return newPersistentHandler(dir, true)
+}
+
+func newPersistentHandler(dir string, allowImport bool) (http.Handler, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
@@ -104,7 +114,7 @@ func NewPersistentHandler(dir string) (http.Handler, error) {
 		return nil, err
 	}
 	cluster := newClusterMonitor(dir, v)
-	return &persistentHandler{Handler: v.wrap(cluster.wrap(lag.wrap(NewHandler()))), lag: lag, cluster: cluster}, nil
+	return &persistentHandler{Handler: v.wrapWithImport(cluster.wrap(lag.wrap(NewHandler())), allowImport), lag: lag, cluster: cluster}, nil
 }
 
 type persistentHandler struct {
@@ -160,6 +170,10 @@ func publicConnection(c savedConnection) savedConnection {
 	return c
 }
 func (v *connectionVault) wrap(next http.Handler) http.Handler {
+	return v.wrapWithImport(next, false)
+}
+
+func (v *connectionVault) wrapWithImport(next http.Handler, allowImport bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fail := func(code int, msg string) { profileJSON(w, code, map[string]string{"message": msg}) }
 		// Reject cross-site browser writes to shared profiles and Kafka operations.
@@ -184,13 +198,30 @@ func (v *connectionVault) wrap(next http.Handler) http.Handler {
 				fail(405, "不支持的请求方法")
 				return
 			}
-			var c savedConnection
-			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&c); err != nil {
+			var request struct {
+				savedConnection
+				LegacyID string `json:"legacyId"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&request); err != nil {
 				fail(400, "配置格式不正确")
 				return
 			}
+			c := request.savedConnection
+			importing := request.LegacyID != ""
 			index := -1
-			if c.ID != "" {
+			if importing {
+				if !allowImport || c.ID != "" || len(request.LegacyID) > 128 {
+					fail(400, "旧版连接标识不正确")
+					return
+				}
+				c.ID = "legacy-" + base64.RawURLEncoding.EncodeToString([]byte(request.LegacyID))
+				for _, existing := range v.items {
+					if existing.ID == c.ID {
+						profileJSON(w, 200, publicConnection(existing))
+						return
+					}
+				}
+			} else if c.ID != "" {
 				for i, old := range v.items {
 					if old.ID == c.ID {
 						index = i
@@ -215,11 +246,17 @@ func (v *connectionVault) wrap(next http.Handler) http.Handler {
 				}
 				c.ID = hex.EncodeToString(id)
 			}
-			if err := model.ValidateConnection(c.Config); err != nil {
+			validate := model.ValidateConnection
+			if importing {
+				validate = model.ValidateConnectionProfile
+			}
+			if err := validate(c.Config); err != nil {
 				fail(400, err.Error())
 				return
 			}
-			c.LastConnectedAt = time.Now().UTC().Format(time.RFC3339)
+			if !importing {
+				c.LastConnectedAt = time.Now().UTC().Format(time.RFC3339)
+			}
 			items := append([]savedConnection{}, v.items...)
 			if index < 0 {
 				items = append(items, c)

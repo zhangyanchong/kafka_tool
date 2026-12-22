@@ -169,6 +169,9 @@ export async function loadServerConnections() {
 export function saveServerConnection(connection) {
     return postKafka("/api/v1/connections", connection);
 }
+export function migrateDesktopConnection(connection) {
+    return postKafka("/api/v1/connections", connection);
+}
 export async function deleteServerConnection(id) {
     const response = await fetchBackend(`/api/v1/connections/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!response.ok) {

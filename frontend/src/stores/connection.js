@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import { testConnection, loadServerConnections, saveServerConnection, deleteServerConnection } from "../api/connections.js";
+import { testConnection, loadServerConnections, migrateDesktopConnection, saveServerConnection, deleteServerConnection } from "../api/connections.js";
 const LEGACY_STORAGE_KEY = "kafka-tool.connection";
 const STORAGE_KEY = "kafka-tool.connections";
 const ACTIVE_KEY = "kafka-tool.active-connection";
@@ -61,14 +61,39 @@ export const useConnectionStore = defineStore("connection", () => {
         legacyConnections.value = connections.value;
         serverMode.value = true;
         connections.value = remote;
-        const id = localStorage.getItem(ACTIVE_KEY);
-        if (id && remote.some(item => item.id === id))
+        let id = localStorage.getItem(ACTIVE_KEY);
+        if (isMacDesktop()) {
+            for (const legacy of [...legacyConnections.value]) {
+                try {
+                    const saved = await migrateDesktopConnection({
+                        legacyId: legacy.id,
+                        config: legacy.config,
+                        brokerCount: legacy.brokerCount,
+                        lastConnectedAt: legacy.lastConnectedAt,
+                    });
+                    if (!saved?.id)
+                        throw new Error("保存响应缺少连接标识");
+                    if (!connections.value.some(item => item.id === saved.id))
+                        connections.value.push(saved);
+                    if (id === legacy.id)
+                        id = saved.id;
+                    removeLegacy(legacy.id);
+                }
+                catch {
+                    // Keep the previous profile available if migration fails.
+                }
+            }
+        }
+        else {
+            saveLegacyConnections();
+        }
+        if (id && connections.value.some(item => item.id === id))
             activate(id);
         else
             beginAdd();
-        // The Mac app keeps its existing legacy profiles intact until import succeeds.
-        if (!isMacDesktop())
-            saveLegacyConnections();
+        if (isMacDesktop() && legacyConnections.value.length) {
+            error.value = "部分旧连接暂未迁移，可从对应的集群卡片重新保存。";
+        }
     }
     function isMacDesktop() {
         return globalThis.location?.protocol === "wails:";
@@ -134,6 +159,11 @@ export const useConnectionStore = defineStore("connection", () => {
         error.value = "";
         localStorage.setItem(ACTIVE_KEY, id);
         return true;
+    }
+    function needsCredentials(id) {
+        const saved = connections.value.find(item => item.id === id);
+        return isMacDesktop() && !!saved?.id.startsWith("legacy-") && ((saved.config.securityProtocol.startsWith("SASL") && !saved.hasPassword) ||
+            (saved.config.sshEnabled && !saved.hasSSHPassword));
     }
     function beginEdit(id) {
         const connection = connections.value.find((item) => item.id === id);
@@ -259,6 +289,8 @@ export const useConnectionStore = defineStore("connection", () => {
         serverMode,
         legacyConnections,
         importLegacy,
+        isMacDesktop,
+        needsCredentials,
         removeLegacy,
         diagnostics,
         connections,

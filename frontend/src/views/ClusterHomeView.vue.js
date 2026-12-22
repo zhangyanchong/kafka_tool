@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useConnectionStore } from "@/stores/connection";
 import { loadClusterMonitor } from "@/api/connections";
@@ -6,6 +6,12 @@ import { alertDialog } from "@/dialog";
 import { currentTheme, renderTheme } from "@/theme";
 const store = useConnectionStore();
 const router = useRouter();
+const cards = computed(() => store.isMacDesktop()
+    ? [...store.connections, ...store.legacyConnections]
+    : store.connections);
+function isPendingMigration(id) {
+    return store.isMacDesktop() && store.serverMode && store.legacyConnections.some(item => item.id === id);
+}
 const monitor = ref({});
 let healthTimer;
 async function loadHealth() { try {
@@ -60,6 +66,14 @@ onMounted(() => renderTheme("light"));
 onBeforeUnmount(() => renderTheme(currentTheme.value));
 function enterCluster(id, abnormalOnly = false) {
     const destination = abnormalOnly ? `/dashboard/topics?cluster=${encodeURIComponent(id)}&status=abnormal` : "/dashboard";
+    if (isPendingMigration(id)) {
+        editCluster(id);
+        return;
+    }
+    if (store.needsCredentials(id)) {
+        router.push({ path: "/connect", query: { id } });
+        return;
+    }
     if (!store.activate(id))
         return;
     if (!store.serverMode && ((store.usesSasl && !store.form.password) || (store.form.sshEnabled && !store.form.sshPassword))) {
@@ -69,7 +83,7 @@ function enterCluster(id, abnormalOnly = false) {
     router.push(destination);
 }
 function editCluster(id) {
-    router.push({ path: "/connect", query: { id, mode: "edit" } });
+    router.push({ path: "/connect", query: isPendingMigration(id) ? { legacy: id } : { id, mode: "edit" } });
 }
 function deleteCluster(id, name) {
     pendingDeletion.value = { id, name };
@@ -78,7 +92,10 @@ async function confirmDeleteCluster() {
     if (!pendingDeletion.value)
         return;
     try {
-        await store.deleteConnection(pendingDeletion.value.id);
+        if (isPendingMigration(pendingDeletion.value.id))
+            store.removeLegacy(pendingDeletion.value.id);
+        else
+            await store.deleteConnection(pendingDeletion.value.id);
     }
     catch (error) {
         store.error = error instanceof Error ? error.message : String(error);
@@ -155,60 +172,39 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.i, __VLS_intrinsics.i)({});
 __VLS_asFunctionalElement1(__VLS_intrinsics.i, __VLS_intrinsics.i)({});
 __VLS_asFunctionalElement1(__VLS_intrinsics.i, __VLS_intrinsics.i)({});
 __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
-if (__VLS_ctx.store.serverMode) {
-    let __VLS_0;
-    /** @ts-ignore @type { | typeof __VLS_components.RouterLink | typeof __VLS_components.RouterLink} */
-    RouterLink;
-    // @ts-ignore
-    const __VLS_1 = __VLS_asFunctionalComponent1(__VLS_0, new __VLS_0({
-        ...{ class: "cluster-health-nav" },
-        to: "/health",
-    }));
-    const __VLS_2 = __VLS_1({
-        ...{ class: "cluster-health-nav" },
-        to: "/health",
-    }, ...__VLS_functionalComponentArgsRest(__VLS_1));
-    /** @type {__VLS_StyleScopedClasses['cluster-health-nav']} */ ;
-    const { default: __VLS_5 } = __VLS_3.slots;
-    // @ts-ignore
-    [store,];
-    var __VLS_3;
-}
+let __VLS_0;
+/** @ts-ignore @type { | typeof __VLS_components.RouterLink | typeof __VLS_components.RouterLink} */
+RouterLink;
+// @ts-ignore
+const __VLS_1 = __VLS_asFunctionalComponent1(__VLS_0, new __VLS_0({
+    ...{ class: "cluster-health-nav" },
+    to: "/consumer-lag",
+}));
+const __VLS_2 = __VLS_1({
+    ...{ class: "cluster-health-nav" },
+    to: "/consumer-lag",
+}, ...__VLS_functionalComponentArgsRest(__VLS_1));
+/** @type {__VLS_StyleScopedClasses['cluster-health-nav']} */ ;
+const { default: __VLS_5 } = __VLS_3.slots;
+var __VLS_3;
+__VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
+    ...{ class: "cluster-home-actions" },
+});
+/** @type {__VLS_StyleScopedClasses['cluster-home-actions']} */ ;
 let __VLS_6;
 /** @ts-ignore @type { | typeof __VLS_components.RouterLink | typeof __VLS_components.RouterLink} */
 RouterLink;
 // @ts-ignore
 const __VLS_7 = __VLS_asFunctionalComponent1(__VLS_6, new __VLS_6({
-    ...{ class: "cluster-health-nav" },
-    to: "/consumer-lag",
+    ...{ class: "tools-link-button" },
+    to: "/tools",
 }));
 const __VLS_8 = __VLS_7({
-    ...{ class: "cluster-health-nav" },
-    to: "/consumer-lag",
+    ...{ class: "tools-link-button" },
+    to: "/tools",
 }, ...__VLS_functionalComponentArgsRest(__VLS_7));
-/** @type {__VLS_StyleScopedClasses['cluster-health-nav']} */ ;
-const { default: __VLS_11 } = __VLS_9.slots;
-// @ts-ignore
-[];
-var __VLS_9;
-__VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
-    ...{ class: "cluster-home-actions" },
-});
-/** @type {__VLS_StyleScopedClasses['cluster-home-actions']} */ ;
-let __VLS_12;
-/** @ts-ignore @type { | typeof __VLS_components.RouterLink | typeof __VLS_components.RouterLink} */
-RouterLink;
-// @ts-ignore
-const __VLS_13 = __VLS_asFunctionalComponent1(__VLS_12, new __VLS_12({
-    ...{ class: "tools-link-button" },
-    to: "/tools",
-}));
-const __VLS_14 = __VLS_13({
-    ...{ class: "tools-link-button" },
-    to: "/tools",
-}, ...__VLS_functionalComponentArgsRest(__VLS_13));
 /** @type {__VLS_StyleScopedClasses['tools-link-button']} */ ;
-const { default: __VLS_17 } = __VLS_15.slots;
+const { default: __VLS_11 } = __VLS_9.slots;
 __VLS_asFunctionalElement1(__VLS_intrinsics.svg, __VLS_intrinsics.svg)({
     viewBox: "0 0 24 24",
     'aria-hidden': "true",
@@ -231,27 +227,23 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.circle)({
     cy: "18",
     r: "1",
 });
-// @ts-ignore
-[];
-var __VLS_15;
-let __VLS_18;
+var __VLS_9;
+let __VLS_12;
 /** @ts-ignore @type { | typeof __VLS_components.RouterLink | typeof __VLS_components.RouterLink} */
 RouterLink;
 // @ts-ignore
-const __VLS_19 = __VLS_asFunctionalComponent1(__VLS_18, new __VLS_18({
+const __VLS_13 = __VLS_asFunctionalComponent1(__VLS_12, new __VLS_12({
     ...{ class: "add-cluster-button" },
     to: "/connect",
 }));
-const __VLS_20 = __VLS_19({
+const __VLS_14 = __VLS_13({
     ...{ class: "add-cluster-button" },
     to: "/connect",
-}, ...__VLS_functionalComponentArgsRest(__VLS_19));
+}, ...__VLS_functionalComponentArgsRest(__VLS_13));
 /** @type {__VLS_StyleScopedClasses['add-cluster-button']} */ ;
-const { default: __VLS_23 } = __VLS_21.slots;
+const { default: __VLS_17 } = __VLS_15.slots;
 __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({});
-// @ts-ignore
-[];
-var __VLS_21;
+var __VLS_15;
 __VLS_asFunctionalElement1(__VLS_intrinsics.section, __VLS_intrinsics.section)({
     ...{ class: "cluster-home-content" },
 });
@@ -266,64 +258,35 @@ __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({
 /** @type {__VLS_StyleScopedClasses['eyebrow']} */ ;
 __VLS_asFunctionalElement1(__VLS_intrinsics.h1, __VLS_intrinsics.h1)({});
 __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({});
-if (__VLS_ctx.store.serverMode && __VLS_ctx.store.legacyConnections.length) {
-    __VLS_asFunctionalElement1(__VLS_intrinsics.section, __VLS_intrinsics.section)({
-        'aria-label': "旧版连接",
-    });
-    __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({});
-    __VLS_asFunctionalElement1(__VLS_intrinsics.ul, __VLS_intrinsics.ul)({});
-    for (const [connection] of __VLS_vFor((__VLS_ctx.store.legacyConnections))) {
-        __VLS_asFunctionalElement1(__VLS_intrinsics.li, __VLS_intrinsics.li)({
-            key: (connection.id),
-        });
-        let __VLS_24;
-        /** @ts-ignore @type { | typeof __VLS_components.RouterLink | typeof __VLS_components.RouterLink} */
-        RouterLink;
-        // @ts-ignore
-        const __VLS_25 = __VLS_asFunctionalComponent1(__VLS_24, new __VLS_24({
-            to: ({ path: '/connect', query: { legacy: connection.id } }),
-        }));
-        const __VLS_26 = __VLS_25({
-            to: ({ path: '/connect', query: { legacy: connection.id } }),
-        }, ...__VLS_functionalComponentArgsRest(__VLS_25));
-        const { default: __VLS_29 } = __VLS_27.slots;
-        (connection.config.name || connection.config.brokers[0]);
-        // @ts-ignore
-        [store, store, store,];
-        var __VLS_27;
-        // @ts-ignore
-        [];
-    }
-}
 if (__VLS_ctx.store.error) {
     __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({
         role: "alert",
     });
     (__VLS_ctx.store.error);
 }
-if (__VLS_ctx.store.connections.length) {
+if (__VLS_ctx.cards.length) {
     __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
         ...{ class: "cluster-grid" },
     });
     /** @type {__VLS_StyleScopedClasses['cluster-grid']} */ ;
-    for (const [connection] of __VLS_vFor((__VLS_ctx.store.connections))) {
+    for (const [connection] of __VLS_vFor((__VLS_ctx.cards))) {
         __VLS_asFunctionalElement1(__VLS_intrinsics.article, __VLS_intrinsics.article)({
             ...{ onClick: (...[$event]) => {
-                    if (!(__VLS_ctx.store.connections.length))
+                    if (!(__VLS_ctx.cards.length))
                         throw 0;
                     return (__VLS_ctx.enterCluster(connection.id));
                     // @ts-ignore
-                    [store, store, store, store, enterCluster,];
+                    [store, store, cards, cards, enterCluster,];
                 } },
             ...{ onKeydown: (...[$event]) => {
-                    if (!(__VLS_ctx.store.connections.length))
+                    if (!(__VLS_ctx.cards.length))
                         throw 0;
                     return (__VLS_ctx.enterCluster(connection.id));
                     // @ts-ignore
                     [enterCluster,];
                 } },
             ...{ onKeydown: (...[$event]) => {
-                    if (!(__VLS_ctx.store.connections.length))
+                    if (!(__VLS_ctx.cards.length))
                         throw 0;
                     return (__VLS_ctx.enterCluster(connection.id));
                     // @ts-ignore
@@ -354,7 +317,7 @@ if (__VLS_ctx.store.connections.length) {
         __VLS_asFunctionalElement1(__VLS_intrinsics.i, __VLS_intrinsics.i)({});
         __VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
             ...{ onClick: (...[$event]) => {
-                    if (!(__VLS_ctx.store.connections.length))
+                    if (!(__VLS_ctx.cards.length))
                         throw 0;
                     return (__VLS_ctx.openHealth(connection.id));
                     // @ts-ignore
@@ -381,7 +344,7 @@ if (__VLS_ctx.store.connections.length) {
         /** @type {__VLS_StyleScopedClasses['cluster-card-actions']} */ ;
         __VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
             ...{ onClick: (...[$event]) => {
-                    if (!(__VLS_ctx.store.connections.length))
+                    if (!(__VLS_ctx.cards.length))
                         throw 0;
                     return (__VLS_ctx.editCluster(connection.id));
                     // @ts-ignore
@@ -392,7 +355,7 @@ if (__VLS_ctx.store.connections.length) {
         });
         __VLS_asFunctionalElement1(__VLS_intrinsics.button, __VLS_intrinsics.button)({
             ...{ onClick: (...[$event]) => {
-                    if (!(__VLS_ctx.store.connections.length))
+                    if (!(__VLS_ctx.cards.length))
                         throw 0;
                     return (__VLS_ctx.deleteCluster(connection.id, connection.config.name || connection.config.brokers[0] || 'Kafka 集群'));
                     // @ts-ignore
@@ -422,21 +385,21 @@ if (__VLS_ctx.store.connections.length) {
         // @ts-ignore
         [healthLabel, formatTime,];
     }
-    let __VLS_30;
+    let __VLS_18;
     /** @ts-ignore @type { | typeof __VLS_components.RouterLink | typeof __VLS_components.RouterLink} */
     RouterLink;
     // @ts-ignore
-    const __VLS_31 = __VLS_asFunctionalComponent1(__VLS_30, new __VLS_30({
+    const __VLS_19 = __VLS_asFunctionalComponent1(__VLS_18, new __VLS_18({
         ...{ class: "cluster-card add-card" },
         to: "/connect",
     }));
-    const __VLS_32 = __VLS_31({
+    const __VLS_20 = __VLS_19({
         ...{ class: "cluster-card add-card" },
         to: "/connect",
-    }, ...__VLS_functionalComponentArgsRest(__VLS_31));
+    }, ...__VLS_functionalComponentArgsRest(__VLS_19));
     /** @type {__VLS_StyleScopedClasses['cluster-card']} */ ;
     /** @type {__VLS_StyleScopedClasses['add-card']} */ ;
-    const { default: __VLS_35 } = __VLS_33.slots;
+    const { default: __VLS_23 } = __VLS_21.slots;
     __VLS_asFunctionalElement1(__VLS_intrinsics.span, __VLS_intrinsics.span)({
         ...{ class: "add-card-icon" },
     });
@@ -445,7 +408,7 @@ if (__VLS_ctx.store.connections.length) {
     __VLS_asFunctionalElement1(__VLS_intrinsics.small, __VLS_intrinsics.small)({});
     // @ts-ignore
     [];
-    var __VLS_33;
+    var __VLS_21;
 }
 else {
     __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({
@@ -458,23 +421,23 @@ else {
     /** @type {__VLS_StyleScopedClasses['add-card-icon']} */ ;
     __VLS_asFunctionalElement1(__VLS_intrinsics.h2, __VLS_intrinsics.h2)({});
     __VLS_asFunctionalElement1(__VLS_intrinsics.p, __VLS_intrinsics.p)({});
-    let __VLS_36;
+    let __VLS_24;
     /** @ts-ignore @type { | typeof __VLS_components.RouterLink | typeof __VLS_components.RouterLink} */
     RouterLink;
     // @ts-ignore
-    const __VLS_37 = __VLS_asFunctionalComponent1(__VLS_36, new __VLS_36({
+    const __VLS_25 = __VLS_asFunctionalComponent1(__VLS_24, new __VLS_24({
         ...{ class: "add-cluster-button" },
         to: "/connect",
     }));
-    const __VLS_38 = __VLS_37({
+    const __VLS_26 = __VLS_25({
         ...{ class: "add-cluster-button" },
         to: "/connect",
-    }, ...__VLS_functionalComponentArgsRest(__VLS_37));
+    }, ...__VLS_functionalComponentArgsRest(__VLS_25));
     /** @type {__VLS_StyleScopedClasses['add-cluster-button']} */ ;
-    const { default: __VLS_41 } = __VLS_39.slots;
+    const { default: __VLS_29 } = __VLS_27.slots;
     // @ts-ignore
     [];
-    var __VLS_39;
+    var __VLS_27;
 }
 if (__VLS_ctx.pendingDeletion) {
     __VLS_asFunctionalElement1(__VLS_intrinsics.div, __VLS_intrinsics.div)({

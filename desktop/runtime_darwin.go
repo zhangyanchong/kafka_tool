@@ -1,3 +1,5 @@
+//go:build !bindings
+
 package main
 
 import (
@@ -35,7 +37,7 @@ func openMacHandler(dir string) (http.Handler, error) {
 		return nil, fmt.Errorf("锁定应用数据目录: %w", err)
 	}
 
-	handler, err := server.NewPersistentHandler(dir)
+	handler, err := server.NewDesktopPersistentHandler(dir)
 	if err != nil {
 		lock.Close()
 		return nil, err

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useConnectionStore } from "@/stores/connection";
 import { loadClusterMonitor, type HealthMonitorEntry } from "@/api/connections";
@@ -8,6 +8,12 @@ import { currentTheme, renderTheme } from "@/theme";
 
 const store = useConnectionStore();
 const router = useRouter();
+const cards = computed(() => store.isMacDesktop()
+  ? [...store.connections, ...store.legacyConnections]
+  : store.connections);
+function isPendingMigration(id: string) {
+  return store.isMacDesktop() && store.serverMode && store.legacyConnections.some(item => item.id === id);
+}
 const monitor = ref<Record<string, HealthMonitorEntry>>({});
 let healthTimer: ReturnType<typeof setInterval> | undefined;
 async function loadHealth() { try { monitor.value = (await loadClusterMonitor()).items; } catch { monitor.value = {}; } }
@@ -48,6 +54,14 @@ onBeforeUnmount(() => renderTheme(currentTheme.value));
 
 function enterCluster(id: string, abnormalOnly = false) {
   const destination = abnormalOnly ? `/dashboard/topics?cluster=${encodeURIComponent(id)}&status=abnormal` : "/dashboard";
+  if (isPendingMigration(id)) {
+    editCluster(id);
+    return;
+  }
+  if (store.needsCredentials(id)) {
+    router.push({ path: "/connect", query: { id } });
+    return;
+  }
   if (!store.activate(id)) return;
   if (!store.serverMode && ((store.usesSasl && !store.form.password) || (store.form.sshEnabled && !store.form.sshPassword))) {
     router.push({ path: "/connect", query: { id, ...(abnormalOnly ? { returnTo: destination } : {}) } });
@@ -57,7 +71,7 @@ function enterCluster(id: string, abnormalOnly = false) {
 }
 
 function editCluster(id: string) {
-  router.push({ path: "/connect", query: { id, mode: "edit" } });
+  router.push({ path: "/connect", query: isPendingMigration(id) ? { legacy: id } : { id, mode: "edit" } });
 }
 
 function deleteCluster(id: string, name: string) {
@@ -66,7 +80,10 @@ function deleteCluster(id: string, name: string) {
 
 async function confirmDeleteCluster() {
   if (!pendingDeletion.value) return;
-  try { await store.deleteConnection(pendingDeletion.value.id); }
+  try {
+    if (isPendingMigration(pendingDeletion.value.id)) store.removeLegacy(pendingDeletion.value.id);
+    else await store.deleteConnection(pendingDeletion.value.id);
+  }
   catch (error) { store.error = error instanceof Error ? error.message : String(error); return; }
   pendingDeletion.value = null;
 }
@@ -90,7 +107,6 @@ function formatTime(value: string) {
         <span class="brand-mark"><i></i><i></i><i></i></span>
         <span>Kafka Tool</span>
       </div>
-      <RouterLink v-if="store.serverMode" class="cluster-health-nav" to="/health">集群健康</RouterLink>
       <RouterLink class="cluster-health-nav" to="/consumer-lag">消费组监控</RouterLink>
       </div>
       <div class="cluster-home-actions">
@@ -116,21 +132,10 @@ function formatTime(value: string) {
         <p>选择一个已保存的集群进入管理，或添加新的连接。</p>
       </div>
 
-      <section v-if="store.serverMode && store.legacyConnections.length" aria-label="旧版连接">
-        <p>从旧版导入连接。请检查配置，并在需要时重新输入密码。</p>
-        <ul>
-          <li v-for="connection in store.legacyConnections" :key="connection.id">
-            <RouterLink :to="{ path: '/connect', query: { legacy: connection.id } }">
-              导入 {{ connection.config.name || connection.config.brokers[0] }}
-            </RouterLink>
-          </li>
-        </ul>
-      </section>
-
       <p v-if="store.error" role="alert">{{ store.error }}</p>
-      <div v-if="store.connections.length" class="cluster-grid">
+      <div v-if="cards.length" class="cluster-grid">
         <article
-          v-for="connection in store.connections"
+          v-for="connection in cards"
           :key="connection.id"
           class="cluster-card"
           tabindex="0"

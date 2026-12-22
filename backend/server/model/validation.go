@@ -9,6 +9,16 @@ import (
 )
 
 func ValidateConnection(req ConnectionRequest) error {
+	if err := ValidateConnectionProfile(req); err != nil {
+		return err
+	}
+	if req.SSHEnabled && req.SSHPassword == "" {
+		return errors.New("使用 SSH 跳板机时必须填写密码")
+	}
+	return nil
+}
+
+func ValidateConnectionProfile(req ConnectionRequest) error {
 	if len(req.Brokers) == 0 {
 		return errors.New("请至少填写一个 Broker 地址")
 	}
@@ -23,9 +33,6 @@ func ValidateConnection(req ConnectionRequest) error {
 		}
 		if strings.TrimSpace(req.SSHUsername) == "" {
 			return errors.New("使用 SSH 跳板机时必须填写用户名")
-		}
-		if req.SSHPassword == "" {
-			return errors.New("使用 SSH 跳板机时必须填写密码")
 		}
 	}
 	return nil

@@ -473,6 +473,11 @@ export async function loadServerConnections(): Promise<ServerConnection[] | null
 export function saveServerConnection(connection: { id?: string; config: ConnectionPayload; brokerCount: number }) {
   return postKafka<ServerConnection>("/api/v1/connections", connection);
 }
+export function migrateDesktopConnection(connection: {
+  legacyId: string; config: ConnectionPayload; brokerCount: number; lastConnectedAt: string;
+}) {
+  return postKafka<ServerConnection>("/api/v1/connections", connection);
+}
 export async function deleteServerConnection(id: string) {
   const response = await fetchBackend(`/api/v1/connections/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!response.ok) { const body = await readResponse<{ message: string }>(response); throw new Error(body.message); }
