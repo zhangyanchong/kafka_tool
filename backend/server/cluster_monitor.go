@@ -56,6 +56,9 @@ type monitorEntry struct {
 }
 type clusterMonitor struct {
 	mu           sync.Mutex
+	ctx          context.Context
+	cancel       context.CancelFunc
+	workers      sync.WaitGroup
 	vault        *connectionVault
 	path         string
 	entries      map[string]monitorEntry
@@ -65,7 +68,8 @@ type clusterMonitor struct {
 }
 
 func newClusterMonitor(dir string, v *connectionVault) *clusterMonitor {
-	m := &clusterMonitor{vault: v, path: filepath.Join(dir, "monitor.json"), entries: map[string]monitorEntry{}, pending: map[string]bool{}}
+	ctx, cancel := context.WithCancel(context.Background())
+	m := &clusterMonitor{ctx: ctx, cancel: cancel, vault: v, path: filepath.Join(dir, "monitor.json"), entries: map[string]monitorEntry{}, pending: map[string]bool{}}
 	if data, err := os.ReadFile(m.path); err == nil {
 		if err = json.Unmarshal(data, &m.entries); err != nil {
 			m.entries = map[string]monitorEntry{}
@@ -100,6 +104,9 @@ func (m *clusterMonitor) syncDefaults() {
 	m.vault.mu.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.ctx.Err() != nil {
+		return
+	}
 	changed := false
 	for _, p := range profiles {
 		if _, exists := m.entries[p.ID]; !exists {
@@ -142,12 +149,13 @@ func (m *clusterMonitor) saveLocked() error {
 	return os.Rename(f.Name(), m.path)
 }
 func (m *clusterMonitor) startLocked() {
-	if m.running {
+	if m.running || m.ctx.Err() != nil {
 		return
 	}
 	for _, e := range m.entries {
 		if e.Config.Enabled {
 			m.running = true
+			m.workers.Add(1)
 			go m.run()
 			return
 		}
@@ -166,8 +174,18 @@ func monitorInterval(e monitorEntry) time.Duration {
 	}
 	return time.Duration(failures) * time.Minute
 }
+func (m *clusterMonitor) Close() {
+	m.mu.Lock()
+	m.cancel()
+	m.mu.Unlock()
+	m.workers.Wait()
+}
+
 func (m *clusterMonitor) run() {
-	for {
+	defer m.workers.Done()
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for m.ctx.Err() == nil {
 		m.mu.Lock()
 		ids := []string{}
 		active := false
@@ -187,9 +205,16 @@ func (m *clusterMonitor) run() {
 		}
 		m.mu.Unlock()
 		for _, id := range ids {
+			if m.ctx.Err() != nil {
+				return
+			}
 			m.sample(id)
 		}
-		time.Sleep(5 * time.Second)
+		select {
+		case <-m.ctx.Done():
+			return
+		case <-ticker.C:
+		}
 	}
 }
 func (m *clusterMonitor) sample(id string) {
@@ -226,7 +251,7 @@ func (m *clusterMonitor) sample(id string) {
 		s.Issues = append(s.Issues, "创建连接失败")
 	} else {
 		defer client.Close()
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		ctx, cancel := context.WithTimeout(m.ctx, 20*time.Second)
 		defer cancel()
 		req := kmsg.NewPtrMetadataRequest()
 		req.Topics = nil
@@ -333,7 +358,7 @@ func (m *clusterMonitor) sample(id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	current := m.entries[id]
-	if !current.Config.Enabled || !reflect.DeepEqual(current.Config, entry.Config) {
+	if m.ctx.Err() != nil || !current.Config.Enabled || !reflect.DeepEqual(current.Config, entry.Config) {
 		return
 	}
 	var previous []monitorGroup

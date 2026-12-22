@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package main
 
@@ -13,9 +13,8 @@ import (
 	"sync"
 )
 
-// LinuxAPIBridge avoids WebKit's custom-scheme POST limitations on older UOS
-// installations. Windows and macOS do not compile or bind this type.
-type LinuxAPIBridge struct {
+// DesktopAPIBridge carries API requests independently of WebKit URL schemes.
+type DesktopAPIBridge struct {
 	handler  http.Handler
 	mu       sync.Mutex
 	nextID   uint64
@@ -33,12 +32,12 @@ type APIResponse struct {
 	Body   string `json:"body"`
 }
 
-func newLinuxAPIBridge(handler http.Handler) *LinuxAPIBridge {
-	return &LinuxAPIBridge{handler: handler, requests: make(map[string]*apiRequest)}
+func newDesktopAPIBridge(handler http.Handler) *DesktopAPIBridge {
+	return &DesktopAPIBridge{handler: handler, requests: make(map[string]*apiRequest)}
 }
 
 // Register cancellation before dispatch, so an abort cannot race ahead of Request.
-func (a *LinuxAPIBridge) BeginRequest() string {
+func (a *DesktopAPIBridge) BeginRequest() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.nextID++
@@ -48,7 +47,7 @@ func (a *LinuxAPIBridge) BeginRequest() string {
 	return id
 }
 
-func (a *LinuxAPIBridge) CancelRequest(id string) {
+func (a *DesktopAPIBridge) CancelRequest(id string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if request := a.requests[id]; request != nil {
@@ -56,7 +55,7 @@ func (a *LinuxAPIBridge) CancelRequest(id string) {
 	}
 }
 
-func (a *LinuxAPIBridge) Request(id, method, path, body string) (APIResponse, error) {
+func (a *DesktopAPIBridge) Request(id, method, path, body string) (APIResponse, error) {
 	a.mu.Lock()
 	request := a.requests[id]
 	if request == nil || request.started {
@@ -78,7 +77,8 @@ func (a *LinuxAPIBridge) Request(id, method, path, body string) (APIResponse, er
 	if err != nil || u.IsAbs() || u.Host != "" || !strings.HasPrefix(path, "/api/v1/") || !strings.HasPrefix(u.Path, "/api/v1/") {
 		return APIResponse{}, fmt.Errorf("invalid API path")
 	}
-	if method != http.MethodGet && method != http.MethodPost {
+	deleteConnection := method == http.MethodDelete && strings.HasPrefix(u.Path, "/api/v1/connections/")
+	if method != http.MethodGet && method != http.MethodPost && !deleteConnection {
 		return APIResponse{}, fmt.Errorf("unsupported API method")
 	}
 	req := httptest.NewRequest(method, path, strings.NewReader(body)).WithContext(request.ctx)

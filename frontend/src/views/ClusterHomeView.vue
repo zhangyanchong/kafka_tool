@@ -90,6 +90,7 @@ function formatTime(value: string) {
         <span class="brand-mark"><i></i><i></i><i></i></span>
         <span>Kafka Tool</span>
       </div>
+      <RouterLink v-if="store.serverMode" class="cluster-health-nav" to="/health">集群健康</RouterLink>
       <RouterLink class="cluster-health-nav" to="/consumer-lag">消费组监控</RouterLink>
       </div>
       <div class="cluster-home-actions">
@@ -114,6 +115,17 @@ function formatTime(value: string) {
         <h1>选择 Kafka 集群</h1>
         <p>选择一个已保存的集群进入管理，或添加新的连接。</p>
       </div>
+
+      <section v-if="store.serverMode && store.legacyConnections.length" aria-label="旧版连接">
+        <p>从旧版导入连接。请检查配置，并在需要时重新输入密码。</p>
+        <ul>
+          <li v-for="connection in store.legacyConnections" :key="connection.id">
+            <RouterLink :to="{ path: '/connect', query: { legacy: connection.id } }">
+              导入 {{ connection.config.name || connection.config.brokers[0] }}
+            </RouterLink>
+          </li>
+        </ul>
+      </section>
 
       <p v-if="store.error" role="alert">{{ store.error }}</p>
       <div v-if="store.connections.length" class="cluster-grid">

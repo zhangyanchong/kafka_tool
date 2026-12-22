@@ -13,7 +13,7 @@ async function readResponse(response) {
             : `后端返回了非 JSON 数据（HTTP ${response.status}）：${detail}`);
     }
 }
-async function requestLinuxDesktop(api, path, init) {
+async function requestNativeDesktop(api, path, init) {
     const signal = init?.signal;
     const abortReason = () => signal?.reason ?? new DOMException("Aborted", "AbortError");
     if (signal?.aborted)
@@ -52,9 +52,10 @@ async function requestLinuxDesktop(api, path, init) {
 // Keep transport failures distinct from Kafka errors returned by the backend.
 async function fetchBackend(path, init) {
     try {
-        const api = typeof window === "undefined" ? undefined :
-            window.go?.main?.LinuxAPIBridge;
-        return api ? await requestLinuxDesktop(api, path, init) : await fetch(path, init);
+        const bindings = typeof window === "undefined" ? undefined :
+            window.go?.main;
+        const api = bindings?.DesktopAPIBridge ?? bindings?.LinuxAPIBridge;
+        return api ? await requestNativeDesktop(api, path, init) : await fetch(path, init);
     }
     catch (reason) {
         if (init?.signal?.aborted || (reason instanceof Error && reason.name === "AbortError")) {
@@ -62,7 +63,7 @@ async function fetchBackend(path, init) {
         }
         const detail = reason instanceof Error ? reason.message : String(reason);
         throw new Error(`界面未能获取程序后端的响应，暂时无法确认 Kafka 连接结果。` +
-            `请通过 bash launch.sh 启动并重试，查看终端及启动日志。` +
+            `请重启 Kafka Tool 后重试，并查看启动日志。` +
             `接口：${path}；原始错误：${detail}`);
     }
 }

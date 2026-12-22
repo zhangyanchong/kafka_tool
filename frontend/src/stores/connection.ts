@@ -78,13 +78,23 @@ export const useConnectionStore = defineStore("connection", () => {
     if (id && remote.some(item => item.id === id)) activate(id);
     else beginAdd();
     // Credentials are never cached in browser storage in server mode.
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacyConnections.value.map(item => ({ ...item, config: { ...item.config, password: "", sshPassword: "" } }))));
+    saveLegacyConnections();
+  }
+  function saveLegacyConnections() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacyConnections.value.map(item => ({
+      ...item, config: { ...item.config, password: "", sshPassword: "" },
+    }))));
     localStorage.removeItem(LEGACY_STORAGE_KEY);
   }
+  function removeLegacy(id: string) {
+    if (!legacyConnections.value.some(item => item.id === id)) return;
+    legacyConnections.value = legacyConnections.value.filter(item => item.id !== id);
+    saveLegacyConnections();
+  }
   function importLegacy(id: string) {
+    beginAdd();
     const item = legacyConnections.value.find(item => item.id === id);
     if (!item) return;
-    beginAdd();
     form.value = { ...item.config, brokers: [...item.config.brokers] };
   }
   const runtimeSecrets = new Map<string, { password: string }>();
@@ -253,6 +263,7 @@ export const useConnectionStore = defineStore("connection", () => {
     serverMode,
     legacyConnections,
     importLegacy,
+    removeLegacy,
     diagnostics,
     connections,
     activeId,

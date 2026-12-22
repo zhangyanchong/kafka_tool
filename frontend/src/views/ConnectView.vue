@@ -33,7 +33,10 @@ onMounted(() => {
     : connectionId
       ? store.activate(connectionId)
       : false;
-  if (!loaded && route.query.legacy !== "1") store.beginAdd();
+  if (!loaded) {
+    if (typeof route.query.legacy === "string" && route.query.legacy !== "1") store.importLegacy(route.query.legacy);
+    else if (route.query.legacy !== "1") store.beginAdd();
+  }
   brokerText.value = store.form.brokers.join("\n");
 });
 onBeforeUnmount(() => renderTheme(currentTheme.value));
@@ -45,6 +48,7 @@ async function submit() {
     .map((item) => item.trim())
     .filter(Boolean);
   if (await store.test()) {
+    if (typeof route.query.legacy === "string") store.removeLegacy(route.query.legacy);
     const requested = typeof route.query.returnTo === 'string' ? route.query.returnTo : '';
     const destination = /^\/dashboard\/topics(?:[/?]|$)/.test(requested) ? requested : '/dashboard';
     window.setTimeout(() => router.push(editing.value ? "/" : destination), 900);

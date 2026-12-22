@@ -3,10 +3,10 @@ package main
 import (
 	"embed"
 
+	"fmt"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"kafka-tool/backend/server"
 )
 
 //go:embed all:frontend/dist
@@ -19,7 +19,14 @@ func main() {
 		return
 	}
 	app := NewApp()
-	handler := server.NewHandler()
+	handler, err := newDesktopHandler()
+	if err != nil {
+		reportRuntimeError(fmt.Errorf("初始化集群配置存储失败: %w", err))
+		return
+	}
+	if closer, ok := handler.(interface{ Close() error }); ok {
+		defer closer.Close()
+	}
 	err = wails.Run(&options.App{
 		Windows:   windowsOptions,
 		Title:     "Kafka Tool",

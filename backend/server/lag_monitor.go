@@ -653,10 +653,3 @@ func (m *lagMonitor) Close() error {
 	<-m.done
 	return nil
 }
-
-type lagPersistentHandler struct {
-	http.Handler
-	lag *lagMonitor
-}
-
-func (h *lagPersistentHandler) Close() error { return h.lag.Close() }

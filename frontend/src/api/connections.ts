@@ -45,13 +45,13 @@ async function readResponse<T>(response: Response): Promise<T> {
   }
 }
 
-interface LinuxDesktopAPI {
+interface NativeDesktopAPI {
   BeginRequest: () => Promise<string>;
   Request: (id: string, method: string, path: string, body: string) => Promise<{ status: number; body: string }>;
   CancelRequest: (id: string) => Promise<void>;
 }
 
-async function requestLinuxDesktop(api: LinuxDesktopAPI, path: string, init?: RequestInit): Promise<Response> {
+async function requestNativeDesktop(api: NativeDesktopAPI, path: string, init?: RequestInit): Promise<Response> {
   const signal = init?.signal;
   const abortReason = () => signal?.reason ?? new DOMException("Aborted", "AbortError");
   if (signal?.aborted) throw abortReason();
@@ -87,9 +87,10 @@ async function requestLinuxDesktop(api: LinuxDesktopAPI, path: string, init?: Re
 // Keep transport failures distinct from Kafka errors returned by the backend.
 async function fetchBackend(path: string, init?: RequestInit): Promise<Response> {
   try {
-    const api = typeof window === "undefined" ? undefined :
-      (window as unknown as { go?: { main?: { LinuxAPIBridge?: LinuxDesktopAPI } } }).go?.main?.LinuxAPIBridge;
-    return api ? await requestLinuxDesktop(api, path, init) : await fetch(path, init);
+    const bindings = typeof window === "undefined" ? undefined :
+      (window as unknown as { go?: { main?: { DesktopAPIBridge?: NativeDesktopAPI; LinuxAPIBridge?: NativeDesktopAPI } } }).go?.main;
+    const api = bindings?.DesktopAPIBridge ?? bindings?.LinuxAPIBridge;
+    return api ? await requestNativeDesktop(api, path, init) : await fetch(path, init);
   } catch (reason) {
     if (init?.signal?.aborted || (reason instanceof Error && reason.name === "AbortError")) {
       throw reason;
@@ -97,7 +98,7 @@ async function fetchBackend(path: string, init?: RequestInit): Promise<Response>
     const detail = reason instanceof Error ? reason.message : String(reason);
     throw new Error(
       `界面未能获取程序后端的响应，暂时无法确认 Kafka 连接结果。` +
-      `请通过 bash launch.sh 启动并重试，查看终端及启动日志。` +
+      `请重启 Kafka Tool 后重试，并查看启动日志。` +
       `接口：${path}；原始错误：${detail}`,
     );
   }

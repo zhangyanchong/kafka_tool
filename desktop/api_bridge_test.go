@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package main
 
@@ -13,7 +13,7 @@ import (
 )
 
 func TestAPIBridgePreservesRequestAndErrorResponse(t *testing.T) {
-	api := newLinuxAPIBridge(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	api := newDesktopAPIBridge(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		if r.Method != "POST" || r.URL.Path != "/api/v1/connections/test" || string(body) != `{"brokers":["broker:9092"]}` || r.Header.Get("Content-Type") != "application/json" {
 			t.Fatalf("unexpected request: %s %s %s", r.Method, r.URL, body)
@@ -28,7 +28,7 @@ func TestAPIBridgePreservesRequestAndErrorResponse(t *testing.T) {
 }
 
 func TestAPIBridgeRejectsNonAPIRequests(t *testing.T) {
-	api := newLinuxAPIBridge(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected handler call") }))
+	api := newDesktopAPIBridge(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected handler call") }))
 	for _, path := range []string{"https://example.com/api/v1/test", "/index.html", "//example.com/api/v1/test"} {
 		if _, err := api.Request(api.BeginRequest(), "GET", path, ""); err == nil {
 			t.Errorf("accepted %q", path)
@@ -39,8 +39,8 @@ func TestAPIBridgeRejectsNonAPIRequests(t *testing.T) {
 	}
 }
 
-func TestLinuxBridgeRealRoutes(t *testing.T) {
-	api := newLinuxAPIBridge(server.NewHandler())
+func TestNativeBridgeRealRoutes(t *testing.T) {
+	api := newDesktopAPIBridge(server.NewHandler())
 	health, err := api.Request(api.BeginRequest(), "GET", "/api/v1/health", "")
 	if err != nil || health.Status != 200 {
 		t.Fatalf("health = %+v, %v", health, err)
@@ -58,10 +58,10 @@ func TestLinuxBridgeRealRoutes(t *testing.T) {
 	}
 }
 
-func TestLinuxBridgeCancellation(t *testing.T) {
+func TestNativeBridgeCancellation(t *testing.T) {
 	entered := make(chan struct{})
 	canceled := make(chan struct{})
-	api := newLinuxAPIBridge(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	api := newDesktopAPIBridge(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		close(entered)
 		<-r.Context().Done()
 		close(canceled)

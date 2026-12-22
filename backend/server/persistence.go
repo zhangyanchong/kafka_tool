@@ -103,7 +103,19 @@ func NewPersistentHandler(dir string) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &lagPersistentHandler{Handler: v.wrap(newClusterMonitor(dir, v).wrap(lag.wrap(NewHandler()))), lag: lag}, nil
+	cluster := newClusterMonitor(dir, v)
+	return &persistentHandler{Handler: v.wrap(cluster.wrap(lag.wrap(NewHandler()))), lag: lag, cluster: cluster}, nil
+}
+
+type persistentHandler struct {
+	http.Handler
+	lag     *lagMonitor
+	cluster *clusterMonitor
+}
+
+func (h *persistentHandler) Close() error {
+	h.cluster.Close()
+	return h.lag.Close()
 }
 
 func (v *connectionVault) persist(items []savedConnection) error {

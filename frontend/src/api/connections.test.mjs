@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { testConnection, fetchTopicMessageSearchStatus, searchTopicMessages } from "./connections.js";
+import { deleteServerConnection, testConnection, fetchTopicMessageSearchStatus, searchTopicMessages } from "./connections.js";
 
 test("transport failure identifies backend communication and preserves original error", async (t) => {
   t.mock.method(globalThis, "fetch", async () => { throw new TypeError("Load failed"); });
@@ -66,7 +66,18 @@ test("Linux bridge preserves successful JSON and GET paths", async (t) => {
  assert.deepEqual(await fetchTopicMessageSearchStatus("topic/name", "task/id"), { done: true });
 });
 
-test("Windows and macOS bindings keep using fetch", async (t) => {
+test("native desktop bridge deletes a saved connection without fetch", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => { assert.fail("fetch must not run"); });
+  setWindow(t, { DesktopAPIBridge: nativeAPI({
+    Request: async (id, method, path, body) => {
+      assert.deepEqual([id, method, path, body], ["request-1", "DELETE", "/api/v1/connections/saved-id", ""]);
+      return { status: 200, body: '{"success":true}' };
+    },
+  }) });
+  await deleteServerConnection("saved-id");
+});
+
+test("Windows bindings keep using fetch", async (t) => {
  setWindow(t, { App: { BeginMessageExport: async () => "export" }, APIBridge: {
   Request: async () => { throw new Error("old generic bridge must not run"); },
  } });
