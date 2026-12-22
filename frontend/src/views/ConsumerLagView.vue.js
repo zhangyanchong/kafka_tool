@@ -75,7 +75,7 @@ async function loadBackend(force = false) {
             if (!panels.value.length)
                 panels.value = [newPanel()];
         }
-        savedPanels.value = incoming;
+        savedPanels.value = incoming.map(normalizePanel);
         revision.value = result.config.revision;
         history.value = result.history;
         panelHistory.value = result.panelHistory || {};
