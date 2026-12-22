@@ -1,4 +1,4 @@
-//go:build !bindings
+//go:build (darwin || windows) && !bindings
 
 package main
 
@@ -9,16 +9,16 @@ import (
 	"testing"
 )
 
-func TestMacDataDirectoryAllowsOneWriter(t *testing.T) {
+func TestDesktopDataDirectoryAllowsOneWriter(t *testing.T) {
 	dir := t.TempDir()
-	first, err := openMacHandler(dir)
+	first, err := openDesktopHandler(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	closer := first.(interface{ Close() error })
 	t.Cleanup(func() { _ = closer.Close() })
 
-	if second, err := openMacHandler(dir); err == nil {
+	if second, err := openDesktopHandler(dir); err == nil {
 		second.(interface{ Close() error }).Close()
 		t.Fatal("a second handler opened the same data directory")
 	} else if !strings.Contains(err.Error(), "已在运行") {
@@ -28,7 +28,7 @@ func TestMacDataDirectoryAllowsOneWriter(t *testing.T) {
 	if err := closer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := openMacHandler(dir)
+	reopened, err := openDesktopHandler(dir)
 	if err != nil {
 		t.Fatalf("reopen data directory: %v", err)
 	}
@@ -37,8 +37,8 @@ func TestMacDataDirectoryAllowsOneWriter(t *testing.T) {
 	}
 }
 
-func TestMacImportsLegacyConnectionsIdempotently(t *testing.T) {
-	handler, err := openMacHandler(t.TempDir())
+func TestDesktopImportsLegacyConnectionsIdempotently(t *testing.T) {
+	handler, err := openDesktopHandler(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,4 +68,39 @@ func TestMacImportsLegacyConnectionsIdempotently(t *testing.T) {
 	if result.Code != 200 || json.Unmarshal(result.Body.Bytes(), &list) != nil || len(list.Items) != 1 {
 		t.Fatalf("unexpected saved profiles: %d %s", result.Code, result.Body)
 	}
+}
+
+func TestDesktopMonitoringEndpointsFromWindowsWebView(t *testing.T) {
+	handler, err := openDesktopHandler(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer handler.(interface{ Close() error }).Close()
+
+	request := func(method, path, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, "http://wails.localhost"+path, strings.NewReader(body))
+		req.Header.Set("Origin", "http://wails.localhost")
+		result := httptest.NewRecorder()
+		handler.ServeHTTP(result, req)
+		if result.Code != 200 {
+			t.Fatalf("%s %s: %d %s", method, path, result.Code, result.Body)
+		}
+		return result
+	}
+	result := request("POST", "/api/v1/connections", `{"config":{"brokers":["127.0.0.1:1"],"password":"test-secret"}}`)
+	var saved struct {
+		ID          string
+		HasPassword bool
+	}
+	if err := json.Unmarshal(result.Body.Bytes(), &saved); err != nil || saved.ID == "" || !saved.HasPassword ||
+		strings.Contains(result.Body.String(), "test-secret") {
+		t.Fatalf("unexpected connection response: %s, error: %v", result.Body, err)
+	}
+
+	request("POST", "/api/v1/cluster-monitor", `{"id":"`+saved.ID+`","config":{"enabled":false,"lagThreshold":1000}}`)
+	request("GET", "/api/v1/cluster-monitor?id="+saved.ID, "")
+	request("POST", "/api/v1/lag-monitor", `{"version":2,"enabled":false,"interval":10,"panels":[],"revision":0}`)
+	request("GET", "/api/v1/lag-monitor", "")
+	request("DELETE", "/api/v1/connections/"+saved.ID, "")
 }

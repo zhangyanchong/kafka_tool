@@ -8,11 +8,11 @@ import { currentTheme, renderTheme } from "@/theme";
 
 const store = useConnectionStore();
 const router = useRouter();
-const cards = computed(() => store.isMacDesktop()
+const cards = computed(() => store.supportsDesktopMigration()
   ? [...store.connections, ...store.legacyConnections]
   : store.connections);
 function isPendingMigration(id: string) {
-  return store.isMacDesktop() && store.serverMode && store.legacyConnections.some(item => item.id === id);
+  return store.supportsDesktopMigration() && store.serverMode && store.legacyConnections.some(item => item.id === id);
 }
 const monitor = ref<Record<string, HealthMonitorEntry>>({});
 let healthTimer: ReturnType<typeof setInterval> | undefined;

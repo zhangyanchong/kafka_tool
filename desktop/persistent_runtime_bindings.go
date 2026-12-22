@@ -1,4 +1,4 @@
-//go:build bindings
+//go:build (darwin || windows) && bindings
 
 package main
 

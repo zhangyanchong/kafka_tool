@@ -75,7 +75,7 @@ export const useConnectionStore = defineStore("connection", () => {
     serverMode.value = true;
     connections.value = remote;
     let id = localStorage.getItem(ACTIVE_KEY);
-    if (isMacDesktop()) {
+    if (supportsDesktopMigration()) {
       for (const legacy of [...legacyConnections.value]) {
         try {
           const saved = await migrateDesktopConnection({
@@ -97,17 +97,18 @@ export const useConnectionStore = defineStore("connection", () => {
     }
     if (id && connections.value.some(item => item.id === id)) activate(id);
     else beginAdd();
-    if (isMacDesktop() && legacyConnections.value.length) {
+    if (supportsDesktopMigration() && legacyConnections.value.length) {
       error.value = "部分旧连接暂未迁移，可从对应的集群卡片重新保存。";
     }
   }
-  function isMacDesktop() {
-    return globalThis.location?.protocol === "wails:";
+  function supportsDesktopMigration() {
+    const location = globalThis.location;
+    return location?.protocol === "wails:" || location?.origin === "http://wails.localhost";
   }
   function saveLegacyConnections() {
     const items = legacyConnections.value.map(item => ({
       ...item,
-      config: { ...item.config, password: "", sshPassword: isMacDesktop() ? item.config.sshPassword : "" },
+      config: { ...item.config, password: "", sshPassword: supportsDesktopMigration() ? item.config.sshPassword : "" },
     }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     localStorage.removeItem(LEGACY_STORAGE_KEY);
@@ -175,7 +176,7 @@ export const useConnectionStore = defineStore("connection", () => {
 
   function needsCredentials(id: string) {
     const saved = connections.value.find(item => item.id === id);
-    return isMacDesktop() && !!saved?.id.startsWith("legacy-") && (
+    return supportsDesktopMigration() && !!saved?.id.startsWith("legacy-") && (
       (saved.config.securityProtocol.startsWith("SASL") && !saved.hasPassword) ||
       (saved.config.sshEnabled && !saved.hasSSHPassword)
     );
@@ -297,7 +298,7 @@ export const useConnectionStore = defineStore("connection", () => {
     serverMode,
     legacyConnections,
     importLegacy,
-    isMacDesktop,
+    supportsDesktopMigration,
     needsCredentials,
     removeLegacy,
     diagnostics,
