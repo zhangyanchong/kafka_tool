@@ -46,6 +46,10 @@ function healthLabel(id) {
     return `最近检查 ${new Date(latest.time).toLocaleTimeString()}`;
 }
 async function openHealth(id) {
+    if (store.serverMode && !isPendingMigration(id)) {
+        await router.push({ name: "cluster-health", query: { cluster: id } });
+        return;
+    }
     const health = clusterHealth(id);
     const latest = monitor.value[id]?.samples?.at(-1);
     if (health.tone === 'unhealthy' && latest?.topicIssues?.length) {
