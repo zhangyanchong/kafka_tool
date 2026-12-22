@@ -141,3 +141,30 @@ test("server profiles load on another browser and keep credentials off browser s
   assert.equal(store.connections.length, 0);
   assert.equal(requests.at(-1).init.method, "DELETE");
 });
+
+test("Mac preserves remaining legacy SSH credentials until each import succeeds", async (t) => {
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
+  t.after(() => {
+    if (previousLocation) Object.defineProperty(globalThis, "location", previousLocation);
+    else delete globalThis.location;
+  });
+  Object.defineProperty(globalThis, "location", { configurable: true, value: { protocol: "wails:" } });
+  const legacy = savedConnections.map(({ config, ...profile }) => ({
+    ...profile,
+    config: { ...config, sshPassword: profile.id },
+  }));
+  const original = JSON.stringify(legacy);
+  storage.setItem("kafka-tool.connections", original);
+  t.mock.method(globalThis, "fetch", async () => new Response('{"items":[]}'));
+
+  setActivePinia(createPinia());
+  const store = useConnectionStore();
+  await store.initialize();
+  assert.equal(storage.getItem("kafka-tool.connections"), original);
+  store.importLegacy("cluster-a");
+  assert.equal(store.form.sshPassword, "cluster-a");
+
+  store.removeLegacy("cluster-a");
+  const remaining = JSON.parse(storage.getItem("kafka-tool.connections"));
+  assert.deepEqual(remaining.map(item => [item.id, item.config.sshPassword]), [["cluster-b", "cluster-b"]]);
+});

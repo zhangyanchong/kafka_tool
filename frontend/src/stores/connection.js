@@ -66,13 +66,19 @@ export const useConnectionStore = defineStore("connection", () => {
             activate(id);
         else
             beginAdd();
-        // Credentials are never cached in browser storage in server mode.
-        saveLegacyConnections();
+        // The Mac app keeps its existing legacy profiles intact until import succeeds.
+        if (!isMacDesktop())
+            saveLegacyConnections();
+    }
+    function isMacDesktop() {
+        return globalThis.location?.protocol === "wails:";
     }
     function saveLegacyConnections() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(legacyConnections.value.map(item => ({
-            ...item, config: { ...item.config, password: "", sshPassword: "" },
-        }))));
+        const items = legacyConnections.value.map(item => ({
+            ...item,
+            config: { ...item.config, password: "", sshPassword: isMacDesktop() ? item.config.sshPassword : "" },
+        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
         localStorage.removeItem(LEGACY_STORAGE_KEY);
     }
     function removeLegacy(id) {
