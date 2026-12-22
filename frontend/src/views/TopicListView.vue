@@ -246,7 +246,12 @@ async function createNewTopic() {
             @click="openTopic(topic.name)"
             @keydown.enter="openTopic(topic.name)"
           >
-            <td><strong>{{ topic.name }}</strong><span class="row-arrow">→</span></td>
+            <td>
+              <div class="row-name">
+                <strong>{{ topic.name }}</strong>
+                <span class="row-arrow">→</span>
+              </div>
+            </td>
             <td>{{ topic.partitions }}</td>
             <td :title="topic.consumerGroupCount === undefined ? '无法读取消费组数据' : ''">
               {{ topic.consumerGroupCount ?? "—" }}
@@ -257,26 +262,28 @@ async function createNewTopic() {
               <span v-else class="row-status">正常</span>
             </td>
             <td class="topic-actions-cell">
-              <button
-                class="topic-recreate-button"
-                type="button"
-                :disabled="Boolean(deletingTopic || recreatingTopic)"
-                :aria-label="`删除并重建 Topic ${topic.name}`"
-                title="清空消息并按原分区数、副本数和自定义配置重建"
-                @click.stop="recreateCurrentTopic(topic.name)"
-              >
-                {{ recreatingTopic === topic.name ? "重建中…" : "清空并重建" }}
-              </button>
-              <button
-                class="consumer-delete-button"
-                type="button"
-                :disabled="Boolean(deletingTopic || recreatingTopic)"
-                :aria-label="`删除 Topic ${topic.name}`"
-                title="删除 Topic 及其专属消费组"
-                @click.stop="removeTopic(topic.name)"
-              >
-                {{ deletingTopic === topic.name ? "删除中…" : "删除" }}
-              </button>
+              <div class="topic-row-actions">
+                <button
+                  class="topic-recreate-button"
+                  type="button"
+                  :disabled="Boolean(deletingTopic || recreatingTopic)"
+                  :aria-label="`删除并重建 Topic ${topic.name}`"
+                  title="清空消息并按原分区数、副本数和自定义配置重建"
+                  @click.stop="recreateCurrentTopic(topic.name)"
+                >
+                  {{ recreatingTopic === topic.name ? "重建中…" : "清空并重建" }}
+                </button>
+                <button
+                  class="consumer-delete-button"
+                  type="button"
+                  :disabled="Boolean(deletingTopic || recreatingTopic)"
+                  :aria-label="`删除 Topic ${topic.name}`"
+                  title="删除 Topic 及其专属消费组"
+                  @click.stop="removeTopic(topic.name)"
+                >
+                  {{ deletingTopic === topic.name ? "删除中…" : "删除" }}
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>

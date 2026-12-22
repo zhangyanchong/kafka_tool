@@ -173,7 +173,12 @@ async function removeConsumer(groupId: string) {
             @click="openConsumer(consumer.groupId)"
             @keydown.enter="openConsumer(consumer.groupId)"
           >
-            <td><strong>{{ consumer.groupId }}</strong><span class="row-arrow">→</span></td>
+            <td>
+              <div class="row-name">
+                <strong>{{ consumer.groupId }}</strong>
+                <span class="row-arrow">→</span>
+              </div>
+            </td>
             <td class="consumer-topics-cell">
               <div v-for="topic in consumer.topics" :key="topic">{{ topic }}</div>
               <span v-if="!consumer.topics?.length">暂无关联 Topic</span>

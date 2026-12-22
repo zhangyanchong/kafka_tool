@@ -320,7 +320,7 @@ input:focus, textarea:focus, select:focus { border-color: #ec633f; box-shadow: 0
 .data-card td strong { color: #e2e6ed; font-weight: 600; }
 .clickable-row { cursor: pointer; transition: background .15s; }
 .clickable-row:hover, .clickable-row:focus { background: #171b22; outline: none; }
-.clickable-row td:first-child { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.row-name { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .row-arrow { color: #4f5865; font-size: 15px; transition: transform .15s, color .15s; }
 .clickable-row:hover .row-arrow { color: #f26a45; transform: translateX(3px); }
 .row-status { padding: 4px 8px; color: #57d893; background: rgba(55,191,119,.09); border-radius: 10px; font-size: 9px; }
@@ -329,7 +329,8 @@ input:focus, textarea:focus, select:focus { border-color: #ec633f; box-shadow: 0
 .consumer-actions-heading, .consumer-actions-cell { width: 90px; text-align: right; }
 .consumer-actions-cell { white-space: nowrap; }
 .topic-actions-heading, .topic-actions-cell { width: 224px; text-align: right; }
-.topic-actions-cell { display: flex; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.topic-actions-cell { white-space: nowrap; }
+.topic-row-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .topic-actions-cell .topic-recreate-button { height: 32px; padding: 0 11px; font-size: 10px; }
 .consumer-delete-button { min-width: 46px; height: 32px; padding: 0 10px; color: #ff8a68; background: rgba(242,96,57,.08); border: 1px solid rgba(242,96,57,.3); border-radius: 6px; cursor: pointer; font-size: 10px; font-weight: 700; }
 .consumer-delete-button:hover:not(:disabled) { color: #fff; background: #d9502c; border-color: #d9502c; }

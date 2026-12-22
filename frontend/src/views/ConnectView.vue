@@ -83,7 +83,10 @@ async function submit() {
     <section class="form-panel">
       <div class="form-wrap">
         <header>
-          <RouterLink class="back-link" to="/">← 返回集群列表</RouterLink>
+          <RouterLink class="cluster-back-link" to="/">
+            <span aria-hidden="true">←</span>
+            返回集群列表
+          </RouterLink>
           <span class="step">{{ editing ? "EDIT CLUSTER" : reconnecting ? "RECONNECT" : "ADD / CONNECT" }}</span>
           <h2>{{ editing ? "修改 Kafka 集群" : reconnecting ? "连接 Kafka 集群" : "添加 Kafka 集群" }}</h2>
           <p v-if="editing">{{ store.serverMode ? "修改后重新测试并保存；密码留空则保留已保存的密码。" : "修改配置后需要重新测试连接；Kafka 密码不会保存在本地。" }}</p>
@@ -230,6 +233,25 @@ async function submit() {
 </template>
 
 <style scoped>
+.cluster-back-link {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding: 0 14px;
+  border: 1px solid #a8cdb3;
+  border-radius: 8px;
+  background: #e4f4e8;
+  color: #225438;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.cluster-back-link span { font-size: 18px; }
+.cluster-back-link:hover { background: #d1ebd8; }
+.cluster-back-link:focus-visible { outline: 2px solid #57906a; outline-offset: 3px; }
 .connection-error-content { min-width: 0; }
 .connection-error-message { margin: 0 0 8px; overflow-wrap: anywhere; }
 .connection-error-content summary { cursor: pointer; font-weight: 600; }
